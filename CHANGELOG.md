@@ -25,4 +25,6 @@ make no API-stability promise.
 
 ### Fixed
 
+- A project whose folder was deleted kept its notes and findings in the index, and `status` kept
+  listing it, however often you rescanned. A scan now drops it.
 - A note whose frontmatter block is empty (`---` then `---`) crashed the scan.
