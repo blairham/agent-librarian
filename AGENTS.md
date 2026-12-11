@@ -68,7 +68,11 @@ install script.
 - **Linting** runs in the pre-commit hook and CI's Pre-commit job. Do not run golangci-lint by hand.
 - **Required checks** report as `CI / <job>`: Pre-commit, Detect changed files, Build and test
   (ubuntu-latest and macos-latest), plus CodeQL's Analyze.
-- **Release**: a `vX.Y.Z` tag on `main` runs `release.yml` → GoReleaser (blairham/goreleaser for
-  `homebrew_bottles:`), keyless cosign over `checksums.txt`, SLSA provenance, and the bottled `librarian`
-  formula in blairham/homebrew-tap. The notes are the tag's `CHANGELOG.md` section; move `[Unreleased]`
-  under the version before tagging. The first tag is `v0.0.0`, and releases are batched.
+- **Release**: release-please. Every merge to `main` updates the standing `chore(main): release X.Y.Z`
+  pull request; merging it tags `vX.Y.Z`, and `release-please.yml` calls `release.yml` → GoReleaser
+  (blairham/goreleaser for `homebrew_bottles:`), keyless cosign over `checksums.txt`, SLSA provenance,
+  and the bottled `librarian` formula in blairham/homebrew-tap. Never tag by hand. **PR titles are
+  Conventional Commits** (`pr-title.yml`, required): the title is the changelog entry and the bump.
+  The release App's client ID is the `RELEASE_APP_CLIENT_ID` variable, its key the
+  `RELEASE_APP_PRIVATE_KEY` secret. Releases are batched: merge the release PR when Blair asks.
+- **Required checks** also include `PR title`.
