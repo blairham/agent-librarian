@@ -77,7 +77,7 @@ func (c *ScheduleCommand) Run(args []string) int {
 		kind,
 		styles.bold.Render("Nothing has been installed."),
 	)
-	c.out("%s", styles.muted.Render(sch.Entry))
+	c.out("%s", renderLines(styles.muted, sch.Entry))
 	c.out("\n%s\n  %s", styles.heading.Render("To install it:"), strings.Join(sch.Install, "\n  "))
 	c.out("\n%s\n  %s", styles.heading.Render("To remove it:"), strings.Join(sch.Remove, "\n  "))
 	if sch.RuntimePinned {

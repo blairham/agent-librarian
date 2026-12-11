@@ -352,3 +352,20 @@ func TestCLIReferenceIsCurrent(t *testing.T) {
 		t.Error("docs/cli.md is out of date with the commands' help: run 'make docs'")
 	}
 }
+
+// lipgloss pads each line of a multi-line block to the widest one; the plist's PATH line made every
+// other line trail hundreds of spaces.
+func TestScheduleLinesCarryNoPadding(t *testing.T) {
+	testfixture.Scanned(t)
+	t.Setenv("PATH", "/usr/bin:/bin:"+strings.Repeat("/a/very/long/path/entry", 20))
+	r := run(t, "", "schedule", "-format=launchd")
+	if r.code != 0 {
+		t.Fatalf("schedule: %d %s", r.code, r.err)
+	}
+	for i, l := range strings.Split(r.out, "\n") {
+		if strings.HasSuffix(l, "  ") {
+			t.Errorf("line %d ends in padding: %q", i+1, l)
+			break
+		}
+	}
+}
