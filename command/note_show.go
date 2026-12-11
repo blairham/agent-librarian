@@ -88,7 +88,7 @@ func renderNote(n *librarian.NoteInfo, withBody bool) string {
 		cut(n.Born, 10),
 	)
 	if d := deref(n.Description); d != "" {
-		line("  %s", styles.muted.Render(d))
+		line("  %s", renderLines(styles.muted, d))
 	}
 	line("\n%s %s", styles.heading.Render("Provenance: grade"), grade(pv.Grade))
 	origin := "unknown"

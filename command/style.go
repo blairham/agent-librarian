@@ -5,6 +5,7 @@ package command
 
 import (
 	"fmt"
+	"strings"
 
 	"github.com/charmbracelet/lipgloss"
 )
@@ -93,4 +94,14 @@ func mark(ok bool) string {
 		return styles.good.Render("ok  ")
 	}
 	return styles.bad.Render("!!  ")
+}
+
+// renderLines styles each line of s on its own. lipgloss pads every line of a multi-line block to the
+// widest one, so a long line (a PATH in a launchd plist) would trail hundreds of spaces on the rest.
+func renderLines(style lipgloss.Style, s string) string {
+	lines := strings.Split(s, "\n")
+	for i, l := range lines {
+		lines[i] = style.Render(l)
+	}
+	return strings.Join(lines, "\n")
 }
