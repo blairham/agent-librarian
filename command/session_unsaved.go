@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Blair Hamilton
+// SPDX-License-Identifier: Apache-2.0
+
 package command
 
 import "github.com/blairham/agent-librarian/librarian"
@@ -8,7 +11,7 @@ type SessionUnsavedCommand struct{ Meta }
 // SessionUnsavedOptions are session unsaved's own options.
 type SessionUnsavedOptions struct {
 	Days int `long:"days" default:"30"`
-	Top  int `long:"top" default:"30"`
+	Top  int `long:"top"  default:"30"`
 }
 
 func (c *SessionUnsavedCommand) Name() string { return "session unsaved" }
@@ -45,7 +48,10 @@ func (c *SessionUnsavedCommand) Run(args []string) int {
 	if err != nil {
 		return c.fail(err)
 	}
-	items, err := librarian.UnsavedLessons(cfg, librarian.UnsavedOptions{SinceDays: opts.Days, K: opts.Top, Project: c.project})
+	items, err := librarian.UnsavedLessons(
+		cfg,
+		librarian.UnsavedOptions{SinceDays: opts.Days, K: opts.Top, Project: c.project},
+	)
 	if err != nil {
 		return c.fail(err)
 	}
@@ -57,7 +63,13 @@ func (c *SessionUnsavedCommand) Run(args []string) int {
 		if u.Kind == "correction" {
 			kind = styles.warn.Render(pad(u.Kind, 10))
 		}
-		c.out("%s  %s %s  %s", styles.muted.Render(stamp(u.TS)), kind, styles.muted.Render(cut(u.Session, 8)), cut(oneLine(u.Text), 150))
+		c.out(
+			"%s  %s %s  %s",
+			styles.muted.Render(stamp(u.TS)),
+			kind,
+			styles.muted.Render(cut(u.Session, 8)),
+			cut(oneLine(u.Text), 150),
+		)
 	}
 	return 0
 }

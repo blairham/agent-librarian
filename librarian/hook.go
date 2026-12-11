@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Blair Hamilton
+// SPDX-License-Identifier: Apache-2.0
+
 package librarian
 
 // The write-time hook: what the harness is told when a session writes a memory note. It advises and
@@ -74,7 +77,7 @@ func MemoryWriteAdvice(cfg Config, input HookInput, now time.Time) (HookResult, 
 	}
 	project, file := parts[0], parts[2]
 	at := hookAt{project, file, tool}
-	if file == "MEMORY.md" || reIndexName.Test(file) {
+	if file == IndexFile || reIndexName.Test(file) {
 		return skipped("an index, not a note", at), nil
 	}
 
@@ -117,8 +120,18 @@ func MemoryWriteAdvice(cfg Config, input HookInput, now time.Time) (HookResult, 
 	}
 	check, err := CheckDraft(cfg, draft, DraftOptions{Project: project, Exclude: exclude, Now: now})
 	if errors.Is(err, ErrNotScanned) {
-		return HookResult{Verdict: "no-index", Notes: []string{}, Project: project, File: file, Tool: tool,
-			Context: fmt.Sprintf("librarian: %s was not checked against the notes on file, because this machine has no index yet. Run `librarian scan`, then `librarian check %s` in the memory folder.", file, file)}, nil
+		return HookResult{
+			Verdict: "no-index",
+			Notes:   []string{},
+			Project: project,
+			File:    file,
+			Tool:    tool,
+			Context: fmt.Sprintf(
+				"librarian: %s was not checked against the notes on file, because this machine has no index yet. Run `librarian scan`, then `librarian check %s` in the memory folder.",
+				file,
+				file,
+			),
+		}, nil
 	}
 	if err != nil {
 		return HookResult{}, err
@@ -149,7 +162,18 @@ func MemoryWriteAdvice(cfg Config, input HookInput, now time.Time) (HookResult, 
 		if desc == "" {
 			desc = deref(r.Name)
 		}
-		lines = append(lines, fmt.Sprintf("- %s (%d days old, grade %s%s): %s [%s]", r.File, r.AgeDays, r.Grade, flags, desc, strings.Join(r.Why, "; ")))
+		lines = append(
+			lines,
+			fmt.Sprintf(
+				"- %s (%d days old, grade %s%s): %s [%s]",
+				r.File,
+				r.AgeDays,
+				r.Grade,
+				flags,
+				desc,
+				strings.Join(r.Why, "; "),
+			),
+		)
 		notes = append(notes, r.File)
 	}
 	var head, next string
@@ -161,7 +185,10 @@ func MemoryWriteAdvice(cfg Config, input HookInput, now time.Time) (HookResult, 
 			remove = " and remove the one just written"
 		}
 		head = fmt.Sprintf("librarian: a note on the subject of %s %s. The write was not blocked.", file, onFile)
-		next = fmt.Sprintf("Keep one note on the subject: put what is new into the older note%s, or say in each how they differ. If they disagree, do not let both stand unmarked: fix the one that is wrong and say what changed and why, or run `librarian decide <a.md> contradiction --with <b.md> --reason \"…\"`.", remove)
+		next = fmt.Sprintf(
+			"Keep one note on the subject: put what is new into the older note%s, or say in each how they differ. If they disagree, do not let both stand unmarked: fix the one that is wrong and say what changed and why, or run `librarian decide <a.md> contradiction --with <b.md> --reason \"…\"`.",
+			remove,
+		)
 	} else {
 		head = fmt.Sprintf("librarian: notes on file may cover or contradict %s. The write was not blocked.", file)
 		next = "Read them. If one covers the same subject, fold the new text into it. If one disagrees, fix the wrong one and say what changed and why, or flag the contradiction on both."
@@ -176,7 +203,11 @@ func HookOutput(r HookResult) string {
 	if r.Context == "" {
 		return ""
 	}
-	return MarshalJS(map[string]any{"hookSpecificOutput": map[string]any{"hookEventName": "PreToolUse", "additionalContext": cut(r.Context, 9_000)}})
+	return MarshalJS(
+		map[string]any{
+			"hookSpecificOutput": map[string]any{"hookEventName": "PreToolUse", "additionalContext": cut(r.Context, 9_000)},
+		},
+	)
 }
 
 // HookLogEntry is one firing on a file in a memory folder. The note's text is never logged.
@@ -196,7 +227,16 @@ func LogFiring(cfg Config, r HookResult, elapsed time.Duration, now time.Time) e
 	if r.Project == "" || r.File == "" {
 		return nil
 	}
-	e := HookLogEntry{TS: ISO(now), Project: r.Project, File: r.File, Tool: r.Tool, Verdict: r.Verdict, Why: r.Why, Notes: r.Notes, Ms: elapsed.Milliseconds()}
+	e := HookLogEntry{
+		TS:      ISO(now),
+		Project: r.Project,
+		File:    r.File,
+		Tool:    r.Tool,
+		Verdict: r.Verdict,
+		Why:     r.Why,
+		Notes:   r.Notes,
+		Ms:      elapsed.Milliseconds(),
+	}
 	return appendLine(filepath.Join(cfg.DataDir, "hook.jsonl"), MarshalJS(e))
 }
 

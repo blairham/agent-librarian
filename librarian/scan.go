@@ -1,6 +1,10 @@
+// SPDX-FileCopyrightText: 2026 Blair Hamilton
+// SPDX-License-Identifier: Apache-2.0
+
 package librarian
 
 import (
+	"context"
 	"database/sql"
 	"encoding/json"
 	"errors"
@@ -117,7 +121,11 @@ func (e *ScanRunningError) Error() string {
 	if e.Since != "" {
 		since = strings.Replace(cut(e.Since, 16), "T", " ", 1)
 	}
-	return fmt.Sprintf("Another scan is running (process %s, started %s UTC). Wait for it to finish. If that process is gone, delete scan.lock in the data folder.", pid, since)
+	return fmt.Sprintf(
+		"Another scan is running (process %s, started %s UTC). Wait for it to finish. If that process is gone, delete scan.lock in the data folder.",
+		pid,
+		since,
+	)
 }
 
 func alive(pid int) bool {
@@ -287,8 +295,19 @@ func refreshDigests(db *Store, files []TranscriptFile, log func(string)) (Transc
 		if firstErr != nil {
 			continue
 		}
-		_, err := db.Exec(upsert, r.item.Path, r.item.Project, r.item.Session, nullable(r.item.Agent), r.item.size, r.item.mtime,
-			nullable(r.digest.FirstTS), nullable(r.digest.LastTS), MarshalJS(r.digest))
+		_, err := db.ExecContext(
+			context.Background(),
+			upsert,
+			r.item.Path,
+			r.item.Project,
+			r.item.Session,
+			nullable(r.item.Agent),
+			r.item.size,
+			r.item.mtime,
+			nullable(r.digest.FirstTS),
+			nullable(r.digest.LastTS),
+			MarshalJS(r.digest),
+		)
 		if err != nil {
 			firstErr = err
 			continue
@@ -296,7 +315,13 @@ func refreshDigests(db *Store, files []TranscriptFile, log func(string)) (Transc
 		done++
 		bytesDone += r.item.size
 		if done%200 == 0 {
-			log(fmt.Sprintf("  transcripts: %d read, %d%% of bytes", done, int(jsRound(100*float64(bytesDone)/float64(max(1, total))))))
+			log(
+				fmt.Sprintf(
+					"  transcripts: %d read, %d%% of bytes",
+					done,
+					int(jsRound(100*float64(bytesDone)/float64(max(1, total)))),
+				),
+			)
 		}
 	}
 	if firstErr != nil {
@@ -311,13 +336,19 @@ func refreshDigests(db *Store, files []TranscriptFile, log func(string)) (Transc
 	gone := 0
 	for p := range seen {
 		if !present[p] && !exists(p) {
-			if _, err := db.Exec("UPDATE digests SET present = 0 WHERE path = ?", p); err != nil {
+			if _, err := db.ExecContext(context.Background(), "UPDATE digests SET present = 0 WHERE path = ?", p); err != nil {
 				return TranscriptCounts{}, err
 			}
 			gone++
 		}
 	}
-	return TranscriptCounts{Files: len(files), Digested: len(todo), Added: added, Kept: len(files) - len(todo), Gone: gone}, nil
+	return TranscriptCounts{
+		Files:    len(files),
+		Digested: len(todo),
+		Added:    added,
+		Kept:     len(files) - len(todo),
+		Gone:     gone,
+	}, nil
 }
 
 func nullable(s string) any {
@@ -350,29 +381,45 @@ func rebuildPrompts(db *Store, cfg Config, digests []Digest) (int, error) {
 	n := 0
 	history := filepath.Join(cfg.ClaudeHome, "history.jsonl")
 	// Emptied and refilled in one step: a session that searches during a scan sees the old rows or the new ones.
-	err := withTx(db, func(tx *sql.Tx) error {
-		if _, err := tx.Exec("DELETE FROM prompts"); err != nil {
+	err := withTx(db, func(tx *sql.Tx) (rerr error) {
+		if _, err := tx.ExecContext(context.Background(), "DELETE FROM prompts"); err != nil {
 			return err
 		}
-		if _, err := tx.Exec("DELETE FROM prompts_fts"); err != nil {
+		if _, err := tx.ExecContext(context.Background(), "DELETE FROM prompts_fts"); err != nil {
 			return err
 		}
-		ins, err := tx.Prepare("INSERT INTO prompts(session, project_path, ts, text, correction, durable) VALUES (?,?,?,?,?,?)")
+		ins, err := tx.PrepareContext(
+			context.Background(),
+			"INSERT INTO prompts(session, project_path, ts, text, correction, durable) VALUES (?,?,?,?,?,?)",
+		)
 		if err != nil {
 			return err
 		}
-		fts, err := tx.Prepare("INSERT INTO prompts_fts(session, project_path, ts, text) VALUES (?,?,?,?)")
+		defer func() { rerr = errors.Join(rerr, ins.Close()) }()
+		fts, err := tx.PrepareContext(
+			context.Background(),
+			"INSERT INTO prompts_fts(session, project_path, ts, text) VALUES (?,?,?,?)",
+		)
 		if err != nil {
 			return err
 		}
+		defer func() { rerr = errors.Join(rerr, fts.Close()) }()
 		add := func(session, projectPath, ts, text string) error {
 			short := cut(text, 400)
 			c, d := ClassifyPrompt(short)
-			if _, err := ins.Exec(session, projectPath, ts, short, boolInt(c), boolInt(d)); err != nil {
+			if _, err := ins.ExecContext(
+				context.Background(),
+				session,
+				projectPath,
+				ts,
+				short,
+				boolInt(c),
+				boolInt(d),
+			); err != nil {
 				return err
 			}
 			if !strings.HasPrefix(short, "/") {
-				if _, err := fts.Exec(session, projectPath, ts, short); err != nil {
+				if _, err := fts.ExecContext(context.Background(), session, projectPath, ts, short); err != nil {
 					return err
 				}
 			}
@@ -477,7 +524,7 @@ func prStatesFor(db *Store, repo string, numbers []int, lookup bool, log func(st
 			for _, n := range batch {
 				parts = append(parts, fmt.Sprintf("p%d: pullRequest(number: %d) { state mergedAt }", n, n))
 			}
-			query := fmt.Sprintf(`query { repository(owner: "%s", name: "%s") { %s } }`, owner, name, strings.Join(parts, " "))
+			query := fmt.Sprintf(`query { repository(owner: %q, name: %q) { %s } }`, owner, name, strings.Join(parts, " "))
 			res, code := runCmd(2*time.Minute, "", nil, "gh", "api", "graphql", "-f", "query="+query)
 			var data struct {
 				Data struct {
@@ -501,7 +548,15 @@ func prStatesFor(db *Store, repo string, numbers []int, lookup bool, log func(st
 						merged = *pr.MergedAt
 					}
 				}
-				if _, err := db.Exec(save, slug, n, state, nullable(merged), ISO(time.Now())); err != nil {
+				if _, err := db.ExecContext(
+					context.Background(),
+					save,
+					slug,
+					n,
+					state,
+					nullable(merged),
+					ISO(time.Now()),
+				); err != nil {
 					return nil, err
 				}
 				cached[n] = cachedPR{state, merged}
@@ -523,7 +578,13 @@ func prStatesFor(db *Store, repo string, numbers []int, lookup bool, log func(st
 // ticketStatesFor gives the state of each referenced ticket. With lookup, ids never asked about and ids
 // last seen open are asked for through the configured command, one call each, and remembered; a closed
 // state is final. Without it nothing is run and the remembered states are used.
-func ticketStatesFor(db *Store, cfg Config, ids []string, lookup bool, log func(string)) (map[string]TicketState, error) {
+func ticketStatesFor(
+	db *Store,
+	cfg Config,
+	ids []string,
+	lookup bool,
+	log func(string),
+) (map[string]TicketState, error) {
 	cached := map[string]TicketState{}
 	rows, err := db.queryMaps("SELECT id, state, closed FROM ticket_states")
 	if err != nil {
@@ -579,14 +640,21 @@ func ticketStatesFor(db *Store, cfg Config, ids []string, lookup bool, log func(
 				// Three in a row with no answer: the command or the network is down, and asking on would only take time.
 				failures++
 				if failures >= 3 {
-					log(fmt.Sprintf("  tickets: no answer from `%s` three times in a row; stopping the lookup", template[0]))
+					log(fmt.Sprintf("  tickets: no answer from %#q three times in a row; stopping the lookup", template[0]))
 					break
 				}
 				continue
 			}
 			failures = 0
 			s := TicketState{state, closed.Test(state)}
-			if _, err := db.Exec(save, id, s.State, boolInt(s.Closed), ISO(time.Now())); err != nil {
+			if _, err := db.ExecContext(
+				context.Background(),
+				save,
+				id,
+				s.State,
+				boolInt(s.Closed),
+				ISO(time.Now()),
+			); err != nil {
 				return nil, err
 			}
 			cached[id] = s
@@ -618,15 +686,23 @@ func toolOptionsFor(db *Store, cfg Config, run bool, log func(string)) (map[stri
 				text := runCombined(10*time.Second, argv)
 				// Keep the last good text if the tool is missing today.
 				if len(ListedOptions(text)) > 0 {
-					if _, err := db.Exec(save, tool, command, cut(text, 200_000), ISO(time.Now())); err != nil {
+					if _, err := db.ExecContext(
+						context.Background(),
+						save,
+						tool,
+						command,
+						cut(text, 200_000),
+						ISO(time.Now()),
+					); err != nil {
 						return nil, err
 					}
 				} else {
-					log(fmt.Sprintf("  tool help: `%s` listed no option; using what was remembered, if anything", command))
+					log(fmt.Sprintf("  tool help: %#q listed no option; using what was remembered, if anything", command))
 				}
 			}
 			var text string
-			if err := db.QueryRow("SELECT text FROM tool_help WHERE tool = ? AND command = ?", tool, command).Scan(&text); err == nil {
+			if err := db.QueryRowContext(context.Background(), "SELECT text FROM tool_help WHERE tool = ? AND command = ?", tool, command).
+				Scan(&text); err == nil {
 				for o := range ListedOptions(text) {
 					options[o] = true
 				}
@@ -643,19 +719,36 @@ func toolOptionsFor(db *Store, cfg Config, run bool, log func(string)) (map[stri
 func refreshStores(db *Store) ([]ScanStore, error) {
 	stores := OtherStores("")
 	err := withTx(db, func(tx *sql.Tx) error {
-		if _, err := tx.Exec("DELETE FROM store_notes"); err != nil {
+		if _, err := tx.ExecContext(context.Background(), "DELETE FROM store_notes"); err != nil {
 			return err
 		}
-		if _, err := tx.Exec("DELETE FROM store_notes_fts"); err != nil {
+		if _, err := tx.ExecContext(context.Background(), "DELETE FROM store_notes_fts"); err != nil {
 			return err
 		}
 		for _, s := range stores {
 			for _, n := range s.Notes {
-				if _, err := tx.Exec("INSERT OR REPLACE INTO store_notes(store, id, name, description, body, touched) VALUES (?,?,?,?,?,?)", n.Store, n.ID, n.Name, n.Description, n.Body, n.Touched); err != nil {
+				if _, err := tx.ExecContext(
+					context.Background(),
+					"INSERT OR REPLACE INTO store_notes(store, id, name, description, body, touched) VALUES (?,?,?,?,?,?)",
+					n.Store,
+					n.ID,
+					n.Name,
+					n.Description,
+					n.Body,
+					n.Touched,
+				); err != nil {
 					return err
 				}
 				name := strings.NewReplacer("-", " ", "_", " ").Replace(n.Name)
-				if _, err := tx.Exec("INSERT INTO store_notes_fts(store, id, name, description, body) VALUES (?,?,?,?,?)", n.Store, n.ID, name, n.Description, n.Body); err != nil {
+				if _, err := tx.ExecContext(
+					context.Background(),
+					"INSERT INTO store_notes_fts(store, id, name, description, body) VALUES (?,?,?,?,?)",
+					n.Store,
+					n.ID,
+					name,
+					n.Description,
+					n.Body,
+				); err != nil {
 					return err
 				}
 			}
@@ -668,7 +761,10 @@ func refreshStores(db *Store) ([]ScanStore, error) {
 	summary := make([]StoreStatus, 0, len(stores))
 	out := make([]ScanStore, 0, len(stores))
 	for _, s := range stores {
-		summary = append(summary, StoreStatus{Store: s.Store, Label: s.Label, Path: s.Path, Read: s.Read, Notes: len(s.Notes), Why: s.Why})
+		summary = append(
+			summary,
+			StoreStatus{Store: s.Store, Label: s.Label, Path: s.Path, Read: s.Read, Notes: len(s.Notes), Why: s.Why},
+		)
 		out = append(out, ScanStore{s.Store, s.Read, len(s.Notes), s.Why})
 	}
 	return out, db.SetMeta("stores", summary)
@@ -716,7 +812,16 @@ func Scan(cfg Config, opts ScanOptions) (ScanResult, error) {
 		findings += p.Findings
 	}
 	t := result.Transcripts
-	record(ScanLogEntry{Lookup: opts.GH, Tickets: opts.Tickets, Ms: time.Since(started).Milliseconds(), Transcripts: &t, Notes: &notes, Findings: &findings})
+	record(
+		ScanLogEntry{
+			Lookup:      opts.GH,
+			Tickets:     opts.Tickets,
+			Ms:          time.Since(started).Milliseconds(),
+			Transcripts: &t,
+			Notes:       &notes,
+			Findings:    &findings,
+		},
+	)
 	return result, nil
 }
 
@@ -822,9 +927,17 @@ func scanLocked(cfg Config, opts ScanOptions, now time.Time) (ScanResult, error)
 	}
 	ledger := readLedgerQuiet(cfg)
 	for _, lp := range loaded {
-		sp, err := scanProject(cfg, db, opts, now, lp.project, lp.notes, scanContext{writesByProject[lp.project], titles, weights, toolOptions, ticketStates, ledger})
-		if err != nil {
-			return result, err
+		sp, scanErr := scanProject(
+			cfg,
+			db,
+			opts,
+			now,
+			lp.project,
+			lp.notes,
+			scanContext{writesByProject[lp.project], titles, weights, toolOptions, ticketStates, ledger},
+		)
+		if scanErr != nil {
+			return result, scanErr
 		}
 		if sp != nil {
 			result.Projects = append(result.Projects, *sp)
@@ -832,25 +945,8 @@ func scanLocked(cfg Config, opts ScanOptions, now time.Time) (ScanResult, error)
 	}
 
 	catalog := BuildCatalog(cfg, AggregateUsage(digests))
-	err = withTx(db, func(tx *sql.Tx) error {
-		if _, err := tx.Exec("DELETE FROM tools"); err != nil {
-			return err
-		}
-		if _, err := tx.Exec("DELETE FROM tools_fts"); err != nil {
-			return err
-		}
-		for _, e := range catalog {
-			if _, err := tx.Exec("INSERT OR REPLACE INTO tools(id, kind, intent, json) VALUES (?,?,?,?)", e.ID, e.Kind, e.Intent, MarshalJS(e)); err != nil {
-				return err
-			}
-			if _, err := tx.Exec("INSERT INTO tools_fts(id, name, description, intent) VALUES (?,?,?,?)", e.ID, e.Name, e.Description, strings.ReplaceAll(e.Intent, "-", " ")); err != nil {
-				return err
-			}
-		}
-		return nil
-	})
-	if err != nil {
-		return result, err
+	if catErr := writeCatalog(db, catalog); catErr != nil {
+		return result, catErr
 	}
 	result.Tools = len(catalog)
 	if result.Stores, err = refreshStores(db); err != nil {
@@ -893,9 +989,44 @@ type scanContext struct {
 	ledger       []LedgerEvent
 }
 
+// writeCatalog replaces the tool catalog in one transaction.
+func writeCatalog(db *Store, catalog []ToolEntry) error {
+	return withTx(db, func(tx *sql.Tx) error {
+		if _, err := tx.ExecContext(context.Background(), "DELETE FROM tools"); err != nil {
+			return err
+		}
+		if _, err := tx.ExecContext(context.Background(), "DELETE FROM tools_fts"); err != nil {
+			return err
+		}
+		for _, e := range catalog {
+			if _, err := tx.ExecContext(
+				context.Background(),
+				"INSERT OR REPLACE INTO tools(id, kind, intent, json) VALUES (?,?,?,?)",
+				e.ID,
+				e.Kind,
+				e.Intent,
+				MarshalJS(e),
+			); err != nil {
+				return err
+			}
+			if _, err := tx.ExecContext(
+				context.Background(),
+				"INSERT INTO tools_fts(id, name, description, intent) VALUES (?,?,?,?)",
+				e.ID,
+				e.Name,
+				e.Description,
+				strings.ReplaceAll(e.Intent, "-", " "),
+			); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+}
+
 func clearProject(tx *sql.Tx, project string) error {
 	for _, q := range []string{"DELETE FROM notes WHERE project = ?", "DELETE FROM notes_fts WHERE project = ?", "DELETE FROM findings WHERE project = ?"} {
-		if _, err := tx.Exec(q, project); err != nil {
+		if _, err := tx.ExecContext(context.Background(), q, project); err != nil {
 			return err
 		}
 	}
@@ -905,7 +1036,15 @@ func clearProject(tx *sql.Tx, project string) error {
 // scanProject runs the checks on one project and replaces its rows in one transaction, after its checks
 // have run. Sessions keep working during a scan: the write-time hook and recall must see the notes of the
 // last scan until the new ones are in, never an empty project.
-func scanProject(cfg Config, db *Store, opts ScanOptions, now time.Time, project string, notes []Note, sc scanContext) (*ScanProject, error) {
+func scanProject(
+	cfg Config,
+	db *Store,
+	opts ScanOptions,
+	now time.Time,
+	project string,
+	notes []Note,
+	sc scanContext,
+) (*ScanProject, error) {
 	log := opts.Log
 	if log == nil {
 		log = func(string) {}
@@ -943,7 +1082,20 @@ func scanProject(cfg Config, db *Store, opts ScanOptions, now time.Time, project
 	if repo != "" {
 		repoIndex = BuildRepoIndex(repo)
 	}
-	findings := RunChecks(CheckInput{Cfg: cfg, Project: project, Notes: notes, Strays: StrayFiles(MemoryDir(cfg, project)), Repo: repoIndex, Now: now, PrStates: prStates, Archived: ArchivedNotes(cfg, project), TicketStates: sc.ticketStates, ToolOptions: sc.toolOptions})
+	findings := RunChecks(
+		CheckInput{
+			Cfg:          cfg,
+			Project:      project,
+			Notes:        notes,
+			Strays:       StrayFiles(MemoryDir(cfg, project)),
+			Repo:         repoIndex,
+			Now:          now,
+			PrStates:     prStates,
+			Archived:     ArchivedNotes(cfg, project),
+			TicketStates: sc.ticketStates,
+			ToolOptions:  sc.toolOptions,
+		},
+	)
 	byFile := map[string][]Finding{}
 	for _, f := range findings {
 		byFile[f.File] = append(byFile[f.File], f)
@@ -964,7 +1116,10 @@ func scanProject(cfg Config, db *Store, opts ScanOptions, now time.Time, project
 	src := ProvenanceSources{
 		Writes: writes, SessionTitles: sc.titles, Accepted: map[string]Trigger{},
 		PromptsBySession: func(s string) []PromptRow {
-			rows, _ := db.queryMaps("SELECT session, project_path, ts, text FROM prompts WHERE session = ? ORDER BY ts", s)
+			rows, err := db.queryMaps("SELECT session, project_path, ts, text FROM prompts WHERE session = ? ORDER BY ts", s)
+			if err != nil {
+				return nil
+			}
 			out := make([]PromptRow, 0, len(rows))
 			for _, r := range rows {
 				out = append(out, PromptRow{str(r["session"]), str(r["project_path"]), str(r["ts"]), str(r["text"])})
@@ -976,7 +1131,15 @@ func scanProject(cfg Config, db *Store, opts ScanOptions, now time.Time, project
 				return nil
 			}
 			from := ISO(MustTime(ts).Add(-time.Duration(hours) * time.Hour))
-			rows, _ := db.queryMaps("SELECT session, project_path, ts, text FROM prompts WHERE project_path LIKE ? AND ts <= ? AND ts >= ? ORDER BY ts DESC LIMIT 1", repo+"%", ts, from)
+			rows, err := db.queryMaps(
+				"SELECT session, project_path, ts, text FROM prompts WHERE project_path LIKE ? AND ts <= ? AND ts >= ? ORDER BY ts DESC LIMIT 1",
+				repo+"%",
+				ts,
+				from,
+			)
+			if err != nil {
+				return nil
+			}
 			if len(rows) == 0 {
 				return nil
 			}
@@ -992,7 +1155,7 @@ func scanProject(cfg Config, db *Store, opts ScanOptions, now time.Time, project
 		if e.Project != project {
 			continue
 		}
-		if e.Event == "decide" {
+		if e.Event == eventDecide {
 			decidedAt[e.File] = e.TS
 		}
 		// A note that began as an accepted proposal: its trigger is the prompt the proposal came from.
@@ -1016,7 +1179,7 @@ func scanProject(cfg Config, db *Store, opts ScanOptions, now time.Time, project
 		prov := BuildProvenance(n, src, now)
 		score, action := 0.0, "keep"
 		reviewed := decidedAt[n.File] > LastTouched(n)
-		if n.Kind == "note" && !reviewed {
+		if n.Kind == KindNote && !reviewed {
 			score, action = ScoreNote(n, byFile[n.File], prov, now, sc.weights)
 		}
 		refs := n.Refs
@@ -1033,12 +1196,37 @@ func scanProject(cfg Config, db *Store, opts ScanOptions, now time.Time, project
 			if v, ok := depth[n.File]; ok {
 				d = v
 			}
-			if _, err := tx.Exec("INSERT INTO notes(project, file, kind, name, description, type, bytes, touched, born, hash, depth, score, action, provenance, body) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
-				project, n.File, n.Kind, nullable(n.Name), nullable(n.Description), nullable(n.Type), n.Bytes, LastTouched(n), n.Birthtime, n.Hash, d, p.score, p.action, MarshalJS(p.prov), n.Body); err != nil {
+			if _, err := tx.ExecContext(
+				context.Background(),
+				"INSERT INTO notes(project, file, kind, name, description, type, bytes, touched, born, hash, depth, score, action, provenance, body) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+				project,
+				n.File,
+				n.Kind,
+				nullable(n.Name),
+				nullable(n.Description),
+				nullable(n.Type),
+				n.Bytes,
+				LastTouched(n),
+				n.Birthtime,
+				n.Hash,
+				d,
+				p.score,
+				p.action,
+				MarshalJS(p.prov),
+				n.Body,
+			); err != nil {
 				return err
 			}
-			if n.Kind == "note" {
-				if _, err := tx.Exec("INSERT INTO notes_fts(project, file, name, description, body) VALUES (?,?,?,?,?)", project, n.File, n.Name, n.Description, n.Body); err != nil {
+			if n.Kind == KindNote {
+				if _, err := tx.ExecContext(
+					context.Background(),
+					"INSERT INTO notes_fts(project, file, name, description, body) VALUES (?,?,?,?,?)",
+					project,
+					n.File,
+					n.Name,
+					n.Description,
+					n.Body,
+				); err != nil {
 					return err
 				}
 			}
@@ -1052,7 +1240,17 @@ func scanProject(cfg Config, db *Store, opts ScanOptions, now time.Time, project
 			if data == nil {
 				data = map[string]any{}
 			}
-			if _, err := tx.Exec("INSERT INTO findings(project, file, check_id, severity, detail, related, data) VALUES (?,?,?,?,?,?,?)", f.Project, f.File, f.Check, f.Severity, f.Detail, MarshalJS(related), MarshalJS(data)); err != nil {
+			if _, err := tx.ExecContext(
+				context.Background(),
+				"INSERT INTO findings(project, file, check_id, severity, detail, related, data) VALUES (?,?,?,?,?,?,?)",
+				f.Project,
+				f.File,
+				f.Check,
+				f.Severity,
+				f.Detail,
+				MarshalJS(related),
+				MarshalJS(data),
+			); err != nil {
 				return err
 			}
 		}
@@ -1063,7 +1261,7 @@ func scanProject(cfg Config, db *Store, opts ScanOptions, now time.Time, project
 	}
 	real := 0
 	for _, n := range notes {
-		if n.Kind == "note" {
+		if n.Kind == KindNote {
 			real++
 		}
 	}

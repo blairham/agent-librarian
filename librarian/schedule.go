@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Blair Hamilton
+// SPDX-License-Identifier: Apache-2.0
+
 package librarian
 
 import (
@@ -134,7 +137,18 @@ func ScheduleEntry(cfg Config, opts ScheduleOptions) (Schedule, error) {
 			as = append(as, shQuote(a))
 		}
 		// In a crontab a bare percent sign ends the command.
-		line := strings.ReplaceAll(fmt.Sprintf("%d %d * * * %s %s >> %s 2>&1", minute, hour, strings.Join(vs, " "), strings.Join(as, " "), shQuote(log)), "%", `\%`)
+		line := strings.ReplaceAll(
+			fmt.Sprintf(
+				"%d %d * * * %s %s >> %s 2>&1",
+				minute,
+				hour,
+				strings.Join(vs, " "),
+				strings.Join(as, " "),
+				shQuote(log),
+			),
+			"%",
+			`\%`,
+		)
 		return Schedule{
 			Format: format, Entry: line, Log: log, RuntimePinned: rt.Pinned,
 			Install: []string{"(crontab -l 2>/dev/null; librarian schedule --print --format cron) | crontab -"},
@@ -148,7 +162,10 @@ func ScheduleEntry(cfg Config, opts ScheduleOptions) (Schedule, error) {
 		argLines = append(argLines, "    <string>"+xmlEscape.Replace(a)+"</string>")
 	}
 	for _, v := range vars {
-		envLines = append(envLines, "    <key>"+xmlEscape.Replace(v.k)+"</key>\n    <string>"+xmlEscape.Replace(v.v)+"</string>")
+		envLines = append(
+			envLines,
+			"    <key>"+xmlEscape.Replace(v.k)+"</key>\n    <string>"+xmlEscape.Replace(v.v)+"</string>",
+		)
 	}
 	entry := `<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">

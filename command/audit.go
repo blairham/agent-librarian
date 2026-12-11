@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Blair Hamilton
+// SPDX-License-Identifier: Apache-2.0
+
 package command
 
 import (
@@ -52,7 +55,10 @@ func (c *AuditCommand) Run(args []string) int {
 		return c.fail(err)
 	}
 	if _, err := os.Stat(librarian.IndexPath(cfg)); err != nil || opts.Scan {
-		if _, err := librarian.Scan(cfg, librarian.ScanOptions{GH: opts.GH, Log: func(msg string) { c.Ui.Info(styles.muted.Render(msg)) }}); err != nil {
+		if _, err := librarian.Scan(
+			cfg,
+			librarian.ScanOptions{GH: opts.GH, Log: func(msg string) { c.Ui.Info(styles.muted.Render(msg)) }},
+		); err != nil {
 			return c.fail(err)
 		}
 	}

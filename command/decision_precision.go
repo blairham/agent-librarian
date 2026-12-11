@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Blair Hamilton
+// SPDX-License-Identifier: Apache-2.0
+
 package command
 
 import "github.com/blairham/agent-librarian/librarian"
@@ -42,7 +45,9 @@ func (c *DecisionPrecisionCommand) run() int {
 		return c.emit(rows)
 	}
 	if len(rows) == 0 {
-		c.out("No ruling on record names the checks that had fired. New rulings do; 'librarian decision backfill' completes older ones from the report of their day.")
+		c.out(
+			"No ruling on record names the checks that had fired. New rulings do; 'librarian decision backfill' completes older ones from the report of their day.",
+		)
 		return 0
 	}
 	c.out("%s", librarian.PrecisionTable(rows))

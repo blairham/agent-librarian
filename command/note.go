@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Blair Hamilton
+// SPDX-License-Identifier: Apache-2.0
+
 package command
 
 import (
@@ -10,7 +13,8 @@ import (
 // kit's 'librarian note <file>' did.
 type NoteCommand struct{ Meta }
 
-func (c *NoteCommand) Name() string     { return "note" }
+// Name is the command's name.
+func (c *NoteCommand) Name() string     { return nounNote }
 func (c *NoteCommand) Synopsis() string { return "Read, search, check and flag memory notes" }
 
 func (c *NoteCommand) Help() string {

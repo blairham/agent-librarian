@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Blair Hamilton
+// SPDX-License-Identifier: Apache-2.0
+
 package command
 
 import (
@@ -27,7 +30,7 @@ type DecisionLogOptions struct {
 	Confidence  string   `long:"confidence"`
 	FalseAlarm  []string `long:"false-alarm"`
 	Batch       string   `long:"batch"`
-	By          string   `long:"by" default:"librarian"`
+	By          string   `long:"by"          default:"librarian"`
 }
 
 func (c *DecisionLogCommand) Name() string     { return "decision log" }
@@ -139,7 +142,12 @@ func (c *DecisionLogCommand) Run(args []string) int {
 		if wrong > 0 {
 			alarms = fmt.Sprintf(" %d finding(s) named as false alarms.", wrong)
 		}
-		c.out("Logged %d decision(s): %s.%s", len(logged), librarian.CountBy(logged, func(d librarian.LedgerEvent) string { return d.Action }).Join(), alarms)
+		c.out(
+			"Logged %d decision(s): %s.%s",
+			len(logged),
+			librarian.CountBy(logged, func(d librarian.LedgerEvent) string { return d.Action }).Join(),
+			alarms,
+		)
 		if n := len(librarian.PendingDecisions(cfg, project)); n > 0 {
 			c.out("%d wait for 'librarian decision apply' (try -dry-run first).", n)
 		}
@@ -149,9 +157,21 @@ func (c *DecisionLogCommand) Run(args []string) int {
 		return c.usage(c, "This command takes two arguments: <file> <action>, or -batch=<file>")
 	}
 	d := librarian.DecisionInput{
-		Project: project, File: rest[0], Action: rest[1], Reason: opts.Reason, Evidence: opts.Evidence,
-		Other: orDefault(opts.Into, opts.With), StaleClaims: opts.Stale, Description: opts.Description, Confidence: opts.Confidence, By: opts.By,
-		Until: opts.Until, IndexLine: opts.IndexLine,
+		Project:  project,
+		File:     rest[0],
+		Action:   rest[1],
+		Reason:   opts.Reason,
+		Evidence: opts.Evidence,
+		Other: orDefault(
+			opts.Into,
+			opts.With,
+		),
+		StaleClaims: opts.Stale,
+		Description: opts.Description,
+		Confidence:  opts.Confidence,
+		By:          opts.By,
+		Until:       opts.Until,
+		IndexLine:   opts.IndexLine,
 	}
 	if opts.Lessons != "" {
 		if d.Lessons, err = readLessons(opts.Lessons); err != nil {
@@ -182,7 +202,11 @@ func (c *DecisionLogCommand) Run(args []string) int {
 
 // record logs a decision. One that names what is wrong is also written into the note, where the next
 // reader will see it.
-func (c *DecisionLogCommand) record(cfg librarian.Config, project string, d librarian.DecisionInput) (librarian.LedgerEvent, error) {
+func (c *DecisionLogCommand) record(
+	cfg librarian.Config,
+	project string,
+	d librarian.DecisionInput,
+) (librarian.LedgerEvent, error) {
 	e, err := librarian.Decide(cfg, d)
 	if err != nil {
 		return e, err
@@ -236,7 +260,10 @@ func lessonsFrom(raw any) []librarian.Lesson {
 			continue
 		}
 		m, _ := l.(map[string]any)
-		out = append(out, librarian.Lesson{Text: str(m["text"]), AlreadyIn: orDefault(str(m["alreadyIn"]), str(m["already_in"]))})
+		out = append(
+			out,
+			librarian.Lesson{Text: str(m["text"]), AlreadyIn: orDefault(str(m["alreadyIn"]), str(m["already_in"]))},
+		)
 	}
 	return out
 }
@@ -297,10 +324,23 @@ func readVerdicts(text, path, project, by string) ([]librarian.DecisionInput, er
 			wrong = strList(row["false_alarms"])
 		}
 		out = append(out, librarian.DecisionInput{
-			Project: project, File: str(row["file"]), Action: action, Reason: str(row["reason"]), Evidence: str(row["evidence"]),
-			Other: str(row["other"]), Lessons: lessonsFrom(row["lessons"]), StaleClaims: stale, FalseAlarms: wrong,
-			Confidence: str(row["confidence"]), Description: str(row["description"]), By: orDefault(str(row["by"]), by),
-			Until: orDefault(str(row["until"]), str(row["review_after"])), IndexLine: orDefault(str(row["indexLine"]), str(row["index_line"])),
+			Project:     project,
+			File:        str(row["file"]),
+			Action:      action,
+			Reason:      str(row["reason"]),
+			Evidence:    str(row["evidence"]),
+			Other:       str(row["other"]),
+			Lessons:     lessonsFrom(row["lessons"]),
+			StaleClaims: stale,
+			FalseAlarms: wrong,
+			Confidence:  str(row["confidence"]),
+			Description: str(row["description"]),
+			By:          orDefault(str(row["by"]), by),
+			Until: orDefault(
+				str(row["until"]),
+				str(row["review_after"]),
+			),
+			IndexLine: orDefault(str(row["indexLine"]), str(row["index_line"])),
 		})
 	}
 	return out, nil

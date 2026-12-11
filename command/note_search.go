@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Blair Hamilton
+// SPDX-License-Identifier: Apache-2.0
+
 package command
 
 import (
@@ -11,7 +14,7 @@ type NoteSearchCommand struct{ Meta }
 
 // NoteSearchOptions are note search's own options.
 type NoteSearchOptions struct {
-	K        int  `long:"k" default:"8"`
+	K        int  `long:"k"        default:"8"`
 	Sessions bool `long:"sessions"`
 }
 
@@ -73,9 +76,20 @@ func (c *NoteSearchCommand) Run(args []string) int {
 	}
 	for _, h := range hits {
 		if h.Source != "" {
-			c.out("%s %s  %s", styles.accent.Render("["+h.Source+"]"), styles.bold.Render(h.File), styles.muted.Render("("+itoa(h.AgeDays)+"d old, held by another harness)"))
+			c.out(
+				"%s %s  %s",
+				styles.accent.Render("["+h.Source+"]"),
+				styles.bold.Render(h.File),
+				styles.muted.Render("("+itoa(h.AgeDays)+"d old, held by another harness)"),
+			)
 		} else {
-			c.out("%s  %s%s%s", styles.bold.Render(h.File), styles.muted.Render("("+orDefault(deref(h.Type), "untyped")+", "+itoa(h.AgeDays)+"d old, grade "), grade(h.Grade), styles.muted.Render(")"))
+			c.out(
+				"%s  %s%s%s",
+				styles.bold.Render(h.File),
+				styles.muted.Render("("+orDefault(deref(h.Type), "untyped")+", "+itoa(h.AgeDays)+"d old, grade "),
+				grade(h.Grade),
+				styles.muted.Render(")"),
+			)
 		}
 		c.out("    %s", orDefault(deref(h.Description), h.Snippet))
 		for _, x := range h.Cautions {

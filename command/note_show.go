@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Blair Hamilton
+// SPDX-License-Identifier: Apache-2.0
+
 package command
 
 import (
@@ -76,7 +79,14 @@ func renderNote(n *librarian.NoteInfo, withBody bool) string {
 	line := func(format string, a ...any) { fmt.Fprintf(&b, format+"\n", a...) }
 	pv := n.Provenance
 	line("%s  %s", styles.title.Render(n.File), styles.muted.Render("("+n.Project+")"))
-	line("  %s · %d bytes · last touched %s (%d days ago) · created %s", orDefault(deref(n.Type), "untyped"), n.Bytes, cut(n.Touched, 10), n.AgeDays, cut(n.Born, 10))
+	line(
+		"  %s · %d bytes · last touched %s (%d days ago) · created %s",
+		orDefault(deref(n.Type), "untyped"),
+		n.Bytes,
+		cut(n.Touched, 10),
+		n.AgeDays,
+		cut(n.Born, 10),
+	)
 	if d := deref(n.Description); d != "" {
 		line("  %s", styles.muted.Render(d))
 	}
@@ -97,7 +107,16 @@ func renderNote(n *librarian.NoteInfo, withBody bool) string {
 	if ev.Why {
 		why = ", states why"
 	}
-	line("  evidence  %d PRs, %d tickets, %d commits, %d paths, %d URLs%s · latest date stated %s", ev.PRs, ev.Tickets, ev.Commits, ev.Paths, ev.URLs, why, pv.LastDated)
+	line(
+		"  evidence  %d PRs, %d tickets, %d commits, %d paths, %d URLs%s · latest date stated %s",
+		ev.PRs,
+		ev.Tickets,
+		ev.Commits,
+		ev.Paths,
+		ev.URLs,
+		why,
+		pv.LastDated,
+	)
 	if len(pv.Writes) > 0 {
 		line("  writes    %d seen in transcripts, last %s", len(pv.Writes), cut(pv.Writes[len(pv.Writes)-1].TS, 10))
 	}

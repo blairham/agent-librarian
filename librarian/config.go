@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Blair Hamilton
+// SPDX-License-Identifier: Apache-2.0
+
 package librarian
 
 import (
@@ -36,35 +39,47 @@ const shellUtilities = `head|tail|grep|egrep|fgrep|sed|awk|cat|ls|cut|wc|sort|un
 // machine config, not here.
 var DefaultIntents = []IntentRule{
 	{Intent: "shell-utility", Kind: "cli", Match: `^(?:` + shellUtilities + `)(?:\s|$)`},
-	{Intent: "shell-utility", Kind: "builtin", Match: `^Bash(?:\s|$)`},
-	{Intent: "understand-code", Kind: "builtin", Match: `^(?:Read|Grep|Glob|LSP)(?:\s|$)`},
-	{Intent: "change-code", Kind: "builtin", Match: `^(?:Edit|Write|MultiEdit|NotebookEdit)(?:\s|$)`},
-	{Intent: "docs-lookup", Kind: "builtin", Match: `^(?:WebFetch|WebSearch)(?:\s|$)`},
-	{Intent: "meta-agent", Kind: "builtin", Match: `.`},
-	{Intent: "meta-agent", Kind: "agent", Match: `.`},
+	{Intent: "shell-utility", Kind: kindBuiltin, Match: `^Bash(?:\s|$)`},
+	{Intent: "understand-code", Kind: kindBuiltin, Match: `^(?:Read|Grep|Glob|LSP)(?:\s|$)`},
+	{Intent: "change-code", Kind: kindBuiltin, Match: `^(?:Edit|Write|MultiEdit|NotebookEdit)(?:\s|$)`},
+	{Intent: "docs-lookup", Kind: kindBuiltin, Match: `^(?:WebFetch|WebSearch)(?:\s|$)`},
+	{Intent: intentMetaAgent, Kind: kindBuiltin, Match: `.`},
+	{Intent: intentMetaAgent, Kind: "agent", Match: `.`},
 	{Intent: "memory-knowledge", Match: `librarian|\bmemory\b|handoff`},
 	{Intent: "incident", Match: `incident|pagerduty|on-?call|postmortem`},
 	{Intent: "browser", Match: `chrome|browser|playwright|puppeteer|selenium|webdriver|wdio`},
 	{Intent: "flags-experiments", Match: `feature.?(?:flag|gate)|launchdarkly|experiment`},
-	{Intent: "observe", Match: `observab|grafana|\blogs?\b|\btraces?\b|\bmetrics?\b|\balerts?\b|sentry|datadog|telemetry|\bapm\b|dashboard`},
+	{
+		Intent: "observe",
+		Match:  `observab|grafana|\blogs?\b|\btraces?\b|\bmetrics?\b|\balerts?\b|sentry|datadog|telemetry|\bapm\b|dashboard`,
+	},
 	{Intent: "security", Match: `secur|supply.?chain|lockfile|vulnerab|\bcve\b|socket`},
 	{Intent: "env-secrets", Match: `^(?:mise|asdf|nvm|fnm|direnv|doppler|op|vault|dotenv|brew)(?:\s|$)|secrets? manag`},
 	{Intent: "perf", Match: `perf|bench|\bheap\b|profil|flame`},
-	{Intent: "version-control", Match: `^(?:git|gh|hub|glab)(?:\s|$)|pull request|\bprs?\b|pr-|commit|worktree|rebase|renovate|backport`},
+	{
+		Intent: "version-control",
+		Match:  `^(?:git|gh|hub|glab)(?:\s|$)|pull request|\bprs?\b|pr-|commit|worktree|rebase|renovate|backport`,
+	},
 	{Intent: "data", Match: `prisma|migration|postgres|psql|\bsql\b|redis|database|sqlite`},
-	{Intent: "deploy-cloud", Match: `kubectl|kustomize|\bhelm\b|\baws\b|gcloud|terraform|deploy|rollout|\bcloud\b|docker|firebase`},
-	{Intent: "build-test", Match: `jest|vitest|\btest|lint|eslint|prettier|typecheck|^tsc|\bnx\b|\bbuild\b|compile|^(?:yarn|pnpm|npm|npx|bun|bunx|node|deno|make|cargo|go|tsx|ts-node|shellcheck|shfmt)(?:\s|$)|upgrade|dependenc`},
+	{
+		Intent: "deploy-cloud",
+		Match:  `kubectl|kustomize|\bhelm\b|\baws\b|gcloud|terraform|deploy|rollout|\bcloud\b|docker|firebase`,
+	},
+	{
+		Intent: "build-test",
+		Match:  `jest|vitest|\btest|lint|eslint|prettier|typecheck|^tsc|\bnx\b|\bbuild\b|compile|^(?:yarn|pnpm|npm|npx|bun|bunx|node|deno|make|cargo|go|tsx|ts-node|shellcheck|shfmt)(?:\s|$)|upgrade|dependenc`,
+	},
 	{Intent: "docs-lookup", Match: `context7|ctx7|find-docs|\bdocs?\b|documentation`},
 	{Intent: "understand-code", Match: `ast-grep|^(?:sg|rg|jq|yq|fd|tree|bat)(?:\s|$)|outline|explore`},
 	{Intent: "plan-design", Match: `\bplan|\bdesign\b|openspec|\bspecs?\b|architect|standards|pattern|invariant`},
 	{Intent: "comms-tracking", Match: `slack|linear|notion|gmail|calendar|drive|meeting|jira|asana|intercom|ticket`},
 	{Intent: "ui-design", Match: `figma|framer|design-system|\bcomponents?\b|\bui\b`},
-	{Intent: "meta-agent", Match: `skill|\bagents?\b|workflow|quota|\bllm\b|claude|codex|cursor|devin|\bmcp\b`},
+	{Intent: intentMetaAgent, Match: `skill|\bagents?\b|workflow|quota|\bllm\b|claude|codex|cursor|devin|\bmcp\b`},
 	{Intent: "change-code", Match: `refactor|codemod`},
 	{Intent: "network", Kind: "cli", Match: `^(?:curl|wget|http|ssh|scp|rsync)(?:\s|$)`},
 	{Intent: "media", Kind: "cli", Match: `^(?:ffmpeg|ffprobe|sips|magick|convert|exiftool)(?:\s|$)`},
 	{Intent: "project-rules", Kind: "rule", Match: `.`},
-	{Intent: "meta-agent", Kind: "hook", Match: `.`},
+	{Intent: intentMetaAgent, Kind: "hook", Match: `.`},
 }
 
 // ProjectConfig names the repo a Claude project folder belongs to.
@@ -257,7 +272,7 @@ func applyFile(cfg *Config, f fileConfig) {
 	for k, v := range f.StaleDays {
 		cfg.StaleDays[k] = v
 	}
-	if v, ok := f.IndexBudget["bytes"]; ok {
+	if v, ok := f.IndexBudget[detailBytes]; ok {
 		cfg.IndexBudget.Bytes = v
 	}
 	if v, ok := f.IndexBudget["lines"]; ok {

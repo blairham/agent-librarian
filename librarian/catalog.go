@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Blair Hamilton
+// SPDX-License-Identifier: Apache-2.0
+
 package librarian
 
 import (
@@ -273,7 +276,7 @@ func pointerCopies(found []foundSkill) []bool {
 // installedPluginPaths lists the install folders in plugins/installed_plugins.json. ok is false when
 // the file is missing or names none, so the caller can fall back to reading the whole cache.
 func installedPluginPaths(claudeHome string) (paths []string, ok bool) {
-	plugins := asMap(readJSON(filepath.Join(claudeHome, "plugins/installed_plugins.json"))["plugins"])
+	plugins := asMap(readJSON(filepath.Join(claudeHome, "plugins", "installed_plugins.json"))["plugins"])
 	add := func(v any) {
 		if p, _ := asMap(v)["installPath"].(string); p != "" {
 			paths = append(paths, p)
@@ -296,9 +299,9 @@ func discoverSkills(cfg Config, repos []Repo) (map[string][]foundSkill, []string
 	type root struct{ scope, dir string }
 	roots := []root{
 		{"global", filepath.Join(cfg.ClaudeHome, "skills")},
-		{"global", filepath.Join(home, ".agents/skills")},
-		{"global", filepath.Join(home, ".codex/skills")},
-		{"global", filepath.Join(home, ".cursor/skills")},
+		{"global", filepath.Join(home, ".agents", "skills")},
+		{"global", filepath.Join(home, ".codex", "skills")},
+		{"global", filepath.Join(home, ".cursor", "skills")},
 	}
 	for _, r := range repos {
 		for _, d := range []string{".claude/skills", ".agents/skills", ".cursor/skills", ".codex/skills"} {
@@ -347,7 +350,7 @@ func discoverSkills(cfg Config, repos []Repo) (map[string][]foundSkill, []string
 			}
 		}
 	} else {
-		for _, f := range walk(filepath.Join(cfg.ClaudeHome, "plugins/cache"), 7, isSkill) {
+		for _, f := range walk(filepath.Join(cfg.ClaudeHome, "plugins", "cache"), 7, isSkill) {
 			push("plugin", f)
 		}
 	}
@@ -407,11 +410,11 @@ func discoverMcp(repos []Repo) (map[string]*mcpServer, []string) {
 			add(name, "project:"+r.Label, asMap(ms[name]), ".mcp.json")
 		}
 	}
-	ms := asMap(readJSON(filepath.Join(home, ".cursor/mcp.json"))["mcpServers"])
+	ms := asMap(readJSON(filepath.Join(home, ".cursor", "mcp.json"))["mcpServers"])
 	for _, name := range sortedKeys(ms) {
 		add(name, "global", asMap(ms[name]), "~/.cursor/mcp.json")
 	}
-	if toml, err := readText(filepath.Join(home, ".codex/config.toml")); err == nil {
+	if toml, err := readText(filepath.Join(home, ".codex", "config.toml")); err == nil {
 		for _, m := range reCodexMcp.FindAll(toml) {
 			add(m[2], "global", map[string]any{}, "~/.codex/config.toml")
 		}
@@ -563,8 +566,17 @@ func BuildCatalog(cfg Config, usage *UsageMap) []ToolEntry {
 			bytes = st.Size()
 		}
 		mk(entryDraft{ToolEntry: ToolEntry{
-			ID: "script:" + name, Kind: "script", Name: name, Scope: s.scope, Locations: []string{Tildify(s.path)},
-			Usage: usageOf(usage, "cli:"+name), Invoke: Tildify(s.path), Detail: map[string]any{"bytes": bytes, "directory": st.IsDir()},
+			ID:        "script:" + name,
+			Kind:      "script",
+			Name:      name,
+			Scope:     s.scope,
+			Locations: []string{Tildify(s.path)},
+			Usage: usageOf(
+				usage,
+				"cli:"+name,
+			),
+			Invoke: Tildify(s.path),
+			Detail: map[string]any{detailBytes: bytes, "directory": st.IsDir()},
 		}})
 	}
 
@@ -574,12 +586,23 @@ func BuildCatalog(cfg Config, usage *UsageMap) []ToolEntry {
 	for _, key := range usage.keys {
 		u := usage.get(key)
 		if tool, ok := strings.CutPrefix(key, "tool:"); ok {
-			mk(entryDraft{ToolEntry: ToolEntry{ID: key, Kind: "builtin", Name: tool, Scope: "harness", Usage: usageOf(usage, key), Invoke: "the " + tool + " tool"}})
+			mk(
+				entryDraft{
+					ToolEntry: ToolEntry{
+						ID:     key,
+						Kind:   kindBuiltin,
+						Name:   tool,
+						Scope:  "harness",
+						Usage:  usageOf(usage, key),
+						Invoke: "the " + tool + " tool",
+					},
+				},
+			)
 		}
 		if agent, ok := strings.CutPrefix(key, "agent:"); ok && u.calls > 0 {
 			mk(entryDraft{ToolEntry: ToolEntry{
 				ID: key, Kind: "agent", Name: agent, Scope: "observed", Description: "subagent type", Usage: usageOf(usage, key),
-				Invoke: fmt.Sprintf(`Agent tool with subagent_type "%s"`, agent),
+				Invoke: fmt.Sprintf(`Agent tool with subagent_type %q`, agent),
 			}})
 		}
 	}
@@ -735,8 +758,15 @@ func addMcp(repos []Repo, usage *UsageMap, mk func(entryDraft) *ToolEntry) {
 			}
 		}
 		e := ToolEntry{
-			ID: "mcp:" + name, Kind: "mcp-server", Name: name, Scope: strings.Join(sortedKeys(def.scopes), " + "),
-			Description: fmt.Sprintf("MCP server (%s), configured in %s", orDefault(def.transport, "unknown transport"), strings.Join(def.via, ", ")),
+			ID:    "mcp:" + name,
+			Kind:  kindMCPServer,
+			Name:  name,
+			Scope: strings.Join(sortedKeys(def.scopes), " + "),
+			Description: fmt.Sprintf(
+				"MCP server (%s), configured in %s",
+				orDefault(def.transport, "unknown transport"),
+				strings.Join(def.via, ", "),
+			),
 		}
 		about := ""
 		if used != "" {
@@ -755,7 +785,7 @@ func addMcp(repos []Repo, usage *UsageMap, mk func(entryDraft) *ToolEntry) {
 			continue
 		}
 		mk(entryDraft{ToolEntry: ToolEntry{
-			ID: "mcp:" + server, Kind: "mcp-server", Name: server, Scope: "observed",
+			ID: "mcp:" + server, Kind: kindMCPServer, Name: server, Scope: "observed",
 			Description: "MCP server seen in transcripts but in no local config file: an account connector or a plugin",
 			Usage:       usageOf(usage, "mcp:"+server), Invoke: "tools named mcp__" + server + "__*", Detail: detail(server),
 		}, about: strings.Join(usedServers[server], " "), hasAbout: true})
@@ -777,7 +807,7 @@ func addConfigured(cfg Config, repos []Repo, mk func(entryDraft) *ToolEntry) {
 	type dir struct{ scope, dir string }
 	ruleDirs := []dir{{"global", filepath.Join(cfg.ClaudeHome, "rules")}}
 	for _, r := range repos {
-		ruleDirs = append(ruleDirs, dir{"project:" + r.Label, filepath.Join(r.Path, ".claude/rules")})
+		ruleDirs = append(ruleDirs, dir{"project:" + r.Label, filepath.Join(r.Path, ".claude", "rules")})
 	}
 	for _, d := range ruleDirs {
 		for _, f := range listDir(d.dir) {
@@ -798,13 +828,19 @@ func addConfigured(cfg Config, repos []Repo, mk func(entryDraft) *ToolEntry) {
 					}
 				}
 			}
-			detail := map[string]any{"bytes": len(text)}
+			detail := map[string]any{detailBytes: len(text)}
 			if p, ok := fm.Data["paths"]; ok {
 				detail["paths"] = p
 			}
 			mk(entryDraft{ToolEntry: ToolEntry{
-				ID: "rule:" + f + "@" + d.scope, Kind: "rule", Name: strings.TrimSuffix(f, ".md"), Scope: d.scope, Description: desc,
-				Locations: []string{Tildify(filepath.Join(d.dir, f))}, Invoke: "loaded by the harness", Detail: detail,
+				ID:          "rule:" + f + "@" + d.scope,
+				Kind:        "rule",
+				Name:        strings.TrimSuffix(f, ".md"),
+				Scope:       d.scope,
+				Description: desc,
+				Locations:   []string{Tildify(filepath.Join(d.dir, f))},
+				Invoke:      "loaded by the harness",
+				Detail:      detail,
 			}})
 		}
 	}
@@ -812,8 +848,8 @@ func addConfigured(cfg Config, repos []Repo, mk func(entryDraft) *ToolEntry) {
 	home := Home()
 	files := []file{
 		{"global", filepath.Join(cfg.ClaudeHome, "CLAUDE.md")},
-		{"global", filepath.Join(home, ".codex/AGENTS.md")},
-		{"global", filepath.Join(home, ".config/opencode/AGENTS.md")},
+		{"global", filepath.Join(home, ".codex", "AGENTS.md")},
+		{"global", filepath.Join(home, ".config", "opencode", "AGENTS.md")},
 	}
 	for _, r := range repos {
 		for _, f := range []string{"CLAUDE.md", "AGENTS.md"} {
@@ -826,16 +862,25 @@ func addConfigured(cfg Config, repos []Repo, mk func(entryDraft) *ToolEntry) {
 			continue
 		}
 		mk(entryDraft{ToolEntry: ToolEntry{
-			ID: "instructions:" + Tildify(f.path), Kind: "instructions", Name: filepath.Base(f.path), Scope: f.scope,
-			Description: fmt.Sprintf("%d bytes, %d lines, loaded into every session in scope", len(text), len(strings.Split(text, "\n"))),
-			Locations:   []string{Tildify(f.path)}, Invoke: "loaded by the harness", Detail: map[string]any{"bytes": len(text)},
+			ID:    "instructions:" + Tildify(f.path),
+			Kind:  kindInstructions,
+			Name:  filepath.Base(f.path),
+			Scope: f.scope,
+			Description: fmt.Sprintf(
+				"%d bytes, %d lines, loaded into every session in scope",
+				len(text),
+				len(strings.Split(text, "\n")),
+			),
+			Locations: []string{Tildify(f.path)},
+			Invoke:    "loaded by the harness",
+			Detail:    map[string]any{detailBytes: len(text)},
 		}})
 	}
 }
 
 // markStatus adds the statuses that need the whole list.
 func markStatus(entries []*ToolEntry) {
-	for _, kind := range []string{"skill", "cli", "mcp-server"} {
+	for _, kind := range []string{"skill", "cli", kindMCPServer} {
 		var ranked []*ToolEntry
 		for _, e := range entries {
 			if e.Kind == kind && e.Usage.Calls >= 20 {
@@ -849,7 +894,7 @@ func markStatus(entries []*ToolEntry) {
 		}
 	}
 	for _, e := range entries {
-		if (e.Kind == "skill" || e.Kind == "mcp-server" || e.Kind == "script") && e.Usage.Calls == 0 {
+		if (e.Kind == "skill" || e.Kind == kindMCPServer || e.Kind == "script") && e.Usage.Calls == 0 {
 			e.Status = append(e.Status, "unused")
 		}
 		if e.Usage.Calls >= 10 && float64(e.Usage.Errors)/float64(e.Usage.Calls) >= 0.2 {
@@ -890,7 +935,7 @@ func SummarizeCatalog(entries []ToolEntry, window Window) CatalogSummary {
 		switch e.Kind {
 		case "skill":
 			skills = append(skills, e)
-		case "mcp-server":
+		case kindMCPServer:
 			servers = append(servers, e)
 		}
 	}
@@ -925,24 +970,68 @@ func SummarizeCatalog(entries []ToolEntry, window Window) CatalogSummary {
 	}
 	var rec []string
 	if d := filter(skills, has("diverged")); len(d) > 0 {
-		rec = append(rec, fmt.Sprintf("%d skill(s) have copies with different content that one session can see at once, so which one runs depends on load order: %s. Keep one copy and link the others to it.", len(d), names(d, 12)))
+		rec = append(
+			rec,
+			fmt.Sprintf(
+				"%d skill(s) have copies with different content that one session can see at once, so which one runs depends on load order: %s. Keep one copy and link the others to it.",
+				len(d),
+				names(d, 12),
+			),
+		)
 	}
 	if d := filter(skills, has("duplicate")); len(d) > 0 {
-		rec = append(rec, fmt.Sprintf("%d skill(s) are identical copies in several places: %s. Replace the copies with links so they cannot drift.", len(d), names(d, 12)))
+		rec = append(
+			rec,
+			fmt.Sprintf(
+				"%d skill(s) are identical copies in several places: %s. Replace the copies with links so they cannot drift.",
+				len(d),
+				names(d, 12),
+			),
+		)
 	}
 	if d := filter(skills, has("differs-across-repos")); len(d) > 0 {
-		rec = append(rec, fmt.Sprintf("%d skill(s) exist in more than one repo with different content: %s. That is fine if each repo needs its own; if they are meant to be the same, one of them is behind.", len(d), names(d, 12)))
+		rec = append(
+			rec,
+			fmt.Sprintf(
+				"%d skill(s) exist in more than one repo with different content: %s. That is fine if each repo needs its own; if they are meant to be the same, one of them is behind.",
+				len(d),
+				names(d, 12),
+			),
+		)
 	}
 	unusedSkills := filter(skills, func(e ToolEntry) bool { return e.hasStatus("unused") && mine(e) })
 	usedSkills := filter(skills, func(e ToolEntry) bool { return !e.hasStatus("unused") })
 	if len(unusedSkills) > 0 {
-		rec = append(rec, fmt.Sprintf("%d of %d skills you own were never loaded in the window (%s): %s. Either the task never came up or the description does not trigger: check each before deleting.", len(unusedSkills), len(filter(skills, mine)), span, names(unusedSkills, 40)))
+		rec = append(
+			rec,
+			fmt.Sprintf(
+				"%d of %d skills you own were never loaded in the window (%s): %s. Either the task never came up or the description does not trigger: check each before deleting.",
+				len(unusedSkills),
+				len(filter(skills, mine)),
+				span,
+				names(unusedSkills, 40),
+			),
+		)
 	}
 	if d := filter(skills, func(e ToolEntry) bool { return e.hasStatus("unused") && !mine(e) }); len(d) > 0 {
-		rec = append(rec, fmt.Sprintf("%d plugin-provided skill(s) were never loaded: %s. If the plugin is only there for its other features, nothing to do.", len(d), names(d, 12)))
+		rec = append(
+			rec,
+			fmt.Sprintf(
+				"%d plugin-provided skill(s) were never loaded: %s. If the plugin is only there for its other features, nothing to do.",
+				len(d),
+				names(d, 12),
+			),
+		)
 	}
 	if d := filter(servers, has("unused")); len(d) > 0 {
-		rec = append(rec, fmt.Sprintf("%d configured MCP server(s) were never called in the window: %s. Each one still costs a connection and tool definitions.", len(d), names(d, 12)))
+		rec = append(
+			rec,
+			fmt.Sprintf(
+				"%d configured MCP server(s) were never called in the window: %s. Each one still costs a connection and tool definitions.",
+				len(d),
+				names(d, 12),
+			),
+		)
 	}
 	if d := filter(entries, has("error-prone")); len(d) > 0 {
 		sort.SliceStable(d, func(i, j int) bool { return d[i].Usage.Errors > d[j].Usage.Errors })
@@ -953,7 +1042,13 @@ func SummarizeCatalog(entries []ToolEntry, window Window) CatalogSummary {
 			}
 			parts = append(parts, fmt.Sprintf("%s %d/%d", e.Name, e.Usage.Errors, e.Usage.Calls))
 		}
-		rec = append(rec, fmt.Sprintf("High error rate (20%% or more of calls fail): %s. A failing call that repeats is a missing instruction: put the fix in the tool's own error text or in a skill.", strings.Join(parts, ", ")))
+		rec = append(
+			rec,
+			fmt.Sprintf(
+				"High error rate (20%% or more of calls fail): %s. A failing call that repeats is a missing instruction: put the fix in the tool's own error text or in a skill.",
+				strings.Join(parts, ", "),
+			),
+		)
 	}
 	allSkills := append(append([]ToolEntry{}, usedSkills...), unusedSkills...)
 	mentioned := func(cli string) bool {
@@ -977,7 +1072,13 @@ func SummarizeCatalog(entries []ToolEntry, window Window) CatalogSummary {
 		for _, e := range uncovered {
 			parts = append(parts, fmt.Sprintf("%s (%d)", e.Name, e.Usage.Calls))
 		}
-		rec = append(rec, fmt.Sprintf("Heavily used command-line tools that no skill mentions: %s. Where their use follows a routine, write the routine down once as a skill or a script.", strings.Join(parts, ", ")))
+		rec = append(
+			rec,
+			fmt.Sprintf(
+				"Heavily used command-line tools that no skill mentions: %s. Where their use follows a routine, write the routine down once as a skill or a script.",
+				strings.Join(parts, ", "),
+			),
+		)
 	}
 	callsOf := func(id string) int {
 		for _, e := range entries {
@@ -990,10 +1091,25 @@ func SummarizeCatalog(entries []ToolEntry, window Window) CatalogSummary {
 	bash, read := callsOf("tool:Bash"), callsOf("tool:Read")
 	shellReads := callsOf("cli:head") + callsOf("cli:cat") + callsOf("cli:sed") + callsOf("cli:tail")
 	if bash > 5*max(1, read) && shellReads > read {
-		rec = append(rec, fmt.Sprintf("The shell does most of the reading: %d shell calls against %d calls to the file-read tool, and head, cat, sed and tail appear %d times in those shell calls. Shell pipelines compose several steps in one call, which is the pattern the code-as-action research favours; the cost is that their output is not tracked as file reads by the harness.", bash, read, shellReads))
+		rec = append(
+			rec,
+			fmt.Sprintf(
+				"The shell does most of the reading: %d shell calls against %d calls to the file-read tool, and head, cat, sed and tail appear %d times in those shell calls. Shell pipelines compose several steps in one call, which is the pattern the code-as-action research favors; the cost is that their output is not tracked as file reads by the harness.",
+				bash,
+				read,
+				shellReads,
+			),
+		)
 	}
 	if d := filter(entries, func(e ToolEntry) bool { return e.Intent == "uncategorized" }); len(d) > 0 {
-		rec = append(rec, fmt.Sprintf(`%d tool(s) match no intent rule: %s. Add a rule to the machine config so "which tool for X" can reach them.`, len(d), names(d, 25)))
+		rec = append(
+			rec,
+			fmt.Sprintf(
+				`%d tool(s) match no intent rule: %s. Add a rule to the machine config so "which tool for X" can reach them.`,
+				len(d),
+				names(d, 25),
+			),
+		)
 	}
 	if rec == nil {
 		rec = []string{}

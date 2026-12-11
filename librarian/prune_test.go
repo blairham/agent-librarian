@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Blair Hamilton
+// SPDX-License-Identifier: Apache-2.0
+
 package librarian_test
 
 import (
@@ -30,12 +33,24 @@ func TestMemoryPruneChecks(t *testing.T) {
 	note := func(name, typ, extra, body string) string {
 		return "---\nname: " + name + "\ndescription: a note\nmetadata:\n  type: " + typ + "\n" + extra + "---\n\n" + body + "\n"
 	}
-	write("project_due.md", note("project_due", "project", "  review_after: 2026-11-01\n", "Waiting on the vendor. See [[cache_key]]."), 10)
-	write("project_later.md", note("project_later", "project", "  review_after: 2027-02-01\n", "Long-running; checked monthly."), 200)
-	write("feedback_renamed.md", note("something-else-entirely", "feedback", "", "Links [[retry-limit-old]] and quotes `[[:space:]]` in code."), 5)
+	write(
+		"project_due.md",
+		note("project_due", "project", "  review_after: 2026-11-01\n", "Waiting on the vendor. See [[cache_key]]."),
+		10,
+	)
+	write(
+		"project_later.md",
+		note("project_later", "project", "  review_after: 2027-02-01\n", "Long-running; checked monthly."),
+		200,
+	)
+	write(
+		"feedback_renamed.md",
+		note("something-else-entirely", "feedback", "", "Links [[retry-limit-old]] and quotes `[[:space:]]` in code."),
+		5,
+	)
 	write("feedback_prefix_only.md", note("prefix-only", "feedback", "", "Rule."), 5)
 	write("MEMORY.md.bak-20260709", "an old copy", 5)
-	memory := filepath.Join(f.Memory, "MEMORY.md")
+	memory := filepath.Join(f.Memory, librarian.IndexFile)
 	text, err := os.ReadFile(memory) //nolint:gosec // the fixture's own file
 	if err != nil {
 		t.Fatal(err)
@@ -64,11 +79,18 @@ func TestMemoryPruneChecks(t *testing.T) {
 		{"feedback_renamed.md", "structure.dangling-wikilink", true},
 		{"feedback_prefix_only.md", "structure.name-mismatch", true},
 		{"MEMORY.md.bak-20260709", "structure.stray-file", true},
-		{"MEMORY.md", "structure.index-layer-budget", true},
+		{librarian.IndexFile, "structure.index-layer-budget", true},
 		{"feedback_no_force_push.md", "structure.index-state-claim", false},
 	} {
 		if got := has(c.file, c.check); got != c.want {
-			t.Errorf("%s %s: got %v, want %v (findings %v)", c.file, c.check, got, c.want, testfixture.FindingChecks(t, f, c.file))
+			t.Errorf(
+				"%s %s: got %v, want %v (findings %v)",
+				c.file,
+				c.check,
+				got,
+				c.want,
+				testfixture.FindingChecks(t, f, c.file),
+			)
 		}
 	}
 
@@ -95,7 +117,13 @@ func TestMemoryPruneChecks(t *testing.T) {
 
 func TestDeferWritesReviewAfter(t *testing.T) {
 	f := testfixture.Scanned(t)
-	in := librarian.DecisionInput{Project: testfixture.Project, File: "project_launch.md", Action: "defer", Reason: "rollout still running", Now: testfixture.Now}
+	in := librarian.DecisionInput{
+		Project: testfixture.Project,
+		File:    "project_launch.md",
+		Action:  "defer",
+		Reason:  "rollout still running",
+		Now:     testfixture.Now,
+	}
 	if _, err := librarian.Decide(f.Cfg, in); err == nil {
 		t.Fatal("defer without a date should be refused")
 	}
@@ -138,7 +166,17 @@ func TestDeferWritesReviewAfter(t *testing.T) {
 func TestRelabelRewritesOneIndexLine(t *testing.T) {
 	f := testfixture.Scanned(t)
 	decide := func(file, line string) error {
-		_, err := librarian.Decide(f.Cfg, librarian.DecisionInput{Project: testfixture.Project, File: file, Action: "relabel", Reason: "status rots", IndexLine: line, Now: testfixture.Now})
+		_, err := librarian.Decide(
+			f.Cfg,
+			librarian.DecisionInput{
+				Project:   testfixture.Project,
+				File:      file,
+				Action:    "relabel",
+				Reason:    "status rots",
+				IndexLine: line,
+				Now:       testfixture.Now,
+			},
+		)
 		return err
 	}
 	if err := decide("feedback_no_force_push.md", "- Style: never force push"); err == nil {
@@ -153,11 +191,15 @@ func TestRelabelRewritesOneIndexLine(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	dry, err := librarian.ApplyDecisions(f.Cfg, testfixture.Project, librarian.ApplyOptions{DryRun: true, Now: testfixture.Now})
+	dry, err := librarian.ApplyDecisions(
+		f.Cfg,
+		testfixture.Project,
+		librarian.ApplyOptions{DryRun: true, Now: testfixture.Now},
+	)
 	if err != nil {
 		t.Fatal(err)
 	}
-	memory := filepath.Join(f.Memory, "MEMORY.md")
+	memory := filepath.Join(f.Memory, librarian.IndexFile)
 	untouched, _ := os.ReadFile(memory) //nolint:gosec // the fixture's own file
 	if strings.Contains(string(untouched), newLine) || len(dry.Applied) != 2 {
 		t.Fatalf("dry run changed MEMORY.md or missed a decision: %+v", dry.Applied)
@@ -168,7 +210,8 @@ func TestRelabelRewritesOneIndexLine(t *testing.T) {
 		t.Fatal(err)
 	}
 	text, _ := os.ReadFile(memory) //nolint:gosec // the fixture's own file
-	if !strings.Contains(string(text), newLine+"\n") || strings.Contains(string(text), "[no force push](feedback_no_force_push.md)\n") {
+	if !strings.Contains(string(text), newLine+"\n") ||
+		strings.Contains(string(text), "[no force push](feedback_no_force_push.md)\n") {
 		t.Errorf("MEMORY.md should carry the new line:\n%s", text)
 	}
 	for _, a := range res.Applied {

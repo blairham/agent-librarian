@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Blair Hamilton
+// SPDX-License-Identifier: Apache-2.0
+
 // Package command is the librarian command line, laid out as Nomad's is: one type per command, each
 // embedding Meta, gathered by Commands into a hashicorp/cli factory. Commands are `noun verb`; a bare
 // noun prints the help of its verbs. The flat names of the original kit (decide, flag, recall, …) are
@@ -14,6 +17,12 @@ import (
 	"github.com/hashicorp/cli"
 )
 
+// Command names that other code refers to by value.
+const (
+	nounNote   = "note"
+	nounStatus = "status"
+)
+
 // Version is stamped via -ldflags at build time.
 var Version = "dev"
 
@@ -22,7 +31,7 @@ func Commands(meta Meta) map[string]cli.CommandFactory {
 	m := func() Meta { return meta }
 	all := map[string]cli.CommandFactory{
 		// Top level: the things done most.
-		"status":   func() (cli.Command, error) { return &StatusCommand{Meta: m()}, nil },
+		nounStatus: func() (cli.Command, error) { return &StatusCommand{Meta: m()}, nil },
 		"scan":     func() (cli.Command, error) { return &ScanCommand{Meta: m()}, nil },
 		"audit":    func() (cli.Command, error) { return &AuditCommand{Meta: m()}, nil },
 		"sources":  func() (cli.Command, error) { return &SourcesCommand{Meta: m()}, nil },
@@ -34,7 +43,7 @@ func Commands(meta Meta) map[string]cli.CommandFactory {
 		"hook":     func() (cli.Command, error) { return &HookCommand{Meta: m()}, nil },
 		"version":  func() (cli.Command, error) { return &VersionCommand{Meta: m()}, nil },
 
-		"note":         func() (cli.Command, error) { return &NoteCommand{Meta: m()}, nil },
+		nounNote:       func() (cli.Command, error) { return &NoteCommand{Meta: m()}, nil },
 		"note list":    func() (cli.Command, error) { return &NoteListCommand{Meta: m()}, nil },
 		"note show":    func() (cli.Command, error) { return &NoteShowCommand{Meta: m()}, nil },
 		"note search":  func() (cli.Command, error) { return &NoteSearchCommand{Meta: m()}, nil },
@@ -97,7 +106,7 @@ func RunCustom(args []string, in io.Reader, out, errOut io.Writer) int {
 	return code
 }
 
-var commonCommands = []string{"status", "scan", "audit", "note", "decision", "proposal", "tool", "tui"}
+var commonCommands = []string{nounStatus, "scan", "audit", nounNote, "decision", "proposal", "tool", "tui"}
 
 // helpFunc lists the common commands first, then the rest, as Nomad does. Subcommands show in their
 // parent's help.

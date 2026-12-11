@@ -1,6 +1,7 @@
 # AGENTS.md — agent-librarian
 
-A Go port of [gesposito/agent-librarian](https://github.com/gesposito/agent-librarian) (MIT): memory
+A Go port of [gesposito/agent-librarian](https://github.com/gesposito/agent-librarian) (MIT; this port is
+Apache-2.0 with upstream's notice in `NOTICE`): memory
 hygiene (provenance, contradiction checks, pruning) and an intent-grouped tool catalog for coding agents.
 One binary, `librarian`, replaces the Bun CLI, the MCP server, the write-time hook script and the
 install script.
@@ -52,3 +53,22 @@ install script.
 - Tests never touch the real home: `testfixture.Make` (`internal/testfixture`) points every
   `AGENT_LIBRARIAN_*` variable and `HOME` at `t.TempDir()`.
 - No check changes a file; memory changes only through explicit commands, each logged with a reason.
+- **Every `.go` file starts with the two-line SPDX header** (`SPDX-FileCopyrightText: 2026 Blair Hamilton`,
+  `SPDX-License-Identifier: Apache-2.0`); the `check-license-headers` pre-commit hook fails without it.
+- **Parsers get fuzz targets** (`librarian/parse_fuzz_test.go`): anything that reads a note, a transcript
+  line or a shell command. CI's Fuzz job finds every `func FuzzX` and explores on `main` and weekly.
+
+## CI/CD
+
+- **Shared baseline.** CI and release come from [blairham/.github](https://github.com/blairham/.github)'s
+  reusable workflows (`go-ci.yml`, `go-release.yml`), pinned by the tag's commit SHA with a `# vX.Y.Z`
+  comment. `.golangci.yml`, `.pre-commit-config.yaml`, `.yamllint.yml`, `.gitleaks.toml`,
+  `.editorconfig`, `.github/CODEOWNERS`, `.github/renovate.json5`, `codeql.yml` and `scorecard.yml` are
+  **rendered by `make sync` in blairham/.github — never edit them here**; change the baseline and re-sync.
+- **Linting** runs in the pre-commit hook and CI's Pre-commit job. Do not run golangci-lint by hand.
+- **Required checks** report as `CI / <job>`: Pre-commit, Detect changed files, Build and test
+  (ubuntu-latest and macos-latest), plus CodeQL's Analyze.
+- **Release**: a `vX.Y.Z` tag on `main` runs `release.yml` → GoReleaser (blairham/goreleaser for
+  `homebrew_bottles:`), keyless cosign over `checksums.txt`, SLSA provenance, and the bottled `librarian`
+  formula in blairham/homebrew-tap. The notes are the tag's `CHANGELOG.md` section; move `[Unreleased]`
+  under the version before tagging. The first tag is `v0.0.0`, and releases are batched.

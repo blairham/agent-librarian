@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Blair Hamilton
+// SPDX-License-Identifier: Apache-2.0
+
 package librarian
 
 import "strings"
@@ -28,7 +31,8 @@ func (f Frontmatter) Map(key string) map[string]string {
 }
 
 func unquote(v string) string {
-	if len(v) >= 2 && ((strings.HasPrefix(v, `"`) && strings.HasSuffix(v, `"`)) || (strings.HasPrefix(v, "'") && strings.HasSuffix(v, "'"))) {
+	if len(v) >= 2 &&
+		((strings.HasPrefix(v, `"`) && strings.HasSuffix(v, `"`)) || (strings.HasPrefix(v, "'") && strings.HasSuffix(v, "'"))) {
 		inner := v[1 : len(v)-1]
 		if v[0] == '"' {
 			return strings.ReplaceAll(strings.ReplaceAll(inner, `\"`, `"`), `\\`, `\`)
@@ -67,7 +71,13 @@ func ParseFrontmatter(text string) Frontmatter {
 	if after := strings.Index(text[closeAt+1:], "\n"); after >= 0 {
 		bodyOffset = closeAt + 1 + after + 1
 	}
-	raw := strings.Split(text[firstNl+1:closeAt], "\n")
+	// An empty block ("---\n---") closes on the opening line's own newline, so closeAt == firstNl.
+	// JavaScript's slice returns "" for a reversed range; Go's panics.
+	block := ""
+	if closeAt > firstNl {
+		block = text[firstNl+1 : closeAt]
+	}
+	raw := strings.Split(block, "\n")
 	lines := make([]string, len(raw))
 	for i, l := range raw {
 		lines[i] = strings.TrimSuffix(l, "\r")

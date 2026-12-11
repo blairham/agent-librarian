@@ -1,13 +1,18 @@
+// SPDX-FileCopyrightText: 2026 Blair Hamilton
+// SPDX-License-Identifier: Apache-2.0
+
 package librarian
 
 import (
 	"bufio"
+	"context"
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -50,7 +55,13 @@ var FixedWeights = map[string]float64{
 
 // ScoreNote ranks a note for the reading list and suggests what to consider doing with it: merge,
 // distill-or-archive, verify-against-code, compare, link-or-archive, refresh, split, relabel or keep.
-func ScoreNote(note Note, findings []Finding, prov Provenance, now time.Time, weights map[string]float64) (score float64, action string) {
+func ScoreNote(
+	note Note,
+	findings []Finding,
+	prov Provenance,
+	now time.Time,
+	weights map[string]float64,
+) (score float64, action string) {
 	if weights == nil {
 		weights = FixedWeights
 	}
@@ -283,7 +294,9 @@ func Decide(cfg Config, d DecisionInput) (LedgerEvent, error) {
 		}
 	}
 	if d.Action == "distill" && d.Other == "" && !ownLesson {
-		return LedgerEvent{}, errors.New(`"distill" needs the lessons to keep (--lessons) or the note that already holds them (--into); with neither, it is an archive`)
+		return LedgerEvent{}, errors.New(
+			`"distill" needs the lessons to keep (--lessons) or the note that already holds them (--into); with neither, it is an archive`,
+		)
 	}
 	dir := MemoryDir(cfg, d.Project)
 	if !exists(filepath.Join(dir, d.File)) {
@@ -310,7 +323,10 @@ func Decide(cfg Config, d DecisionInput) (LedgerEvent, error) {
 			return LedgerEvent{}, errors.New(`"relabel" needs the new index line (--index-line), on one line`)
 		}
 		if !md.Test(indexLine) && !wiki.Test(indexLine) {
-			return LedgerEvent{}, fmt.Errorf(`the new index line must still link to %s, or the note drops out of the index`, d.File)
+			return LedgerEvent{}, fmt.Errorf(
+				`the new index line must still link to %s, or the note drops out of the index`,
+				d.File,
+			)
 		}
 	}
 	if d.Other != "" && !exists(filepath.Join(dir, d.Other)) {
@@ -337,9 +353,24 @@ func Decide(cfg Config, d DecisionInput) (LedgerEvent, error) {
 	}
 	sort.Strings(falseAlarms)
 	e := LedgerEvent{
-		Event: "decide", ID: newID(d.File), TS: ISO(now), Project: d.Project, File: d.File, Action: d.Action, Reason: d.Reason,
-		Evidence: d.Evidence, Other: d.Other, Lessons: lessons, Description: description, StaleClaims: d.StaleClaims,
-		Until: until, IndexLine: indexLine, Confidence: d.Confidence, Checks: checks, FalseAlarms: falseAlarms, By: d.By,
+		Event:       eventDecide,
+		ID:          newID(d.File),
+		TS:          ISO(now),
+		Project:     d.Project,
+		File:        d.File,
+		Action:      d.Action,
+		Reason:      d.Reason,
+		Evidence:    d.Evidence,
+		Other:       d.Other,
+		Lessons:     lessons,
+		Description: description,
+		StaleClaims: d.StaleClaims,
+		Until:       until,
+		IndexLine:   indexLine,
+		Confidence:  d.Confidence,
+		Checks:      checks,
+		FalseAlarms: falseAlarms,
+		By:          d.By,
 	}
 	return e, AppendLedger(cfg, e)
 }
@@ -355,7 +386,11 @@ func FiredChecks(cfg Config, project, file string) *[]string {
 		return nil
 	}
 	defer func() { _ = db.Close() }()
-	rows, err := db.queryMaps("SELECT DISTINCT check_id FROM findings WHERE project = ? AND file = ? ORDER BY check_id", project, file)
+	rows, err := db.queryMaps(
+		"SELECT DISTINCT check_id FROM findings WHERE project = ? AND file = ? ORDER BY check_id",
+		project,
+		file,
+	)
 	if err != nil {
 		return nil
 	}
@@ -423,7 +458,7 @@ func judgedDecisions(events []LedgerEvent) []LedgerEvent {
 	var out []LedgerEvent
 	last := map[string]string{}
 	for _, e := range events {
-		if e.Event != "decide" {
+		if e.Event != eventDecide {
 			continue
 		}
 		key := e.Project + "\n" + e.File
@@ -592,7 +627,7 @@ func BackfillChecks(cfg Config, dryRun bool, now time.Time) (Backfill, error) {
 	}
 	out := Backfill{Recorded: []BackfillRecord{}, Unresolved: []Unresolved{}}
 	for _, e := range events {
-		if e.Event != "decide" || e.Checks != nil || done[e.ID] {
+		if e.Event != eventDecide || e.Checks != nil || done[e.ID] {
 			continue
 		}
 		date := cut(e.TS, 10)
@@ -613,7 +648,18 @@ func BackfillChecks(cfg Config, dryRun bool, now time.Time) (Backfill, error) {
 		source := "reports/" + day + "/queue.jsonl"
 		out.Recorded = append(out.Recorded, BackfillRecord{e.ID, e.File, date, checks, source})
 		if !dryRun {
-			if err := AppendLedger(cfg, LedgerEvent{Event: "backfill", ID: newID(e.ID), TS: ISO(now), Project: e.Project, File: e.File, Decision: e.ID, Detail: map[string]any{"checks": checks, "source": source}}); err != nil {
+			if err := AppendLedger(
+				cfg,
+				LedgerEvent{
+					Event:    "backfill",
+					ID:       newID(e.ID),
+					TS:       ISO(now),
+					Project:  e.Project,
+					File:     e.File,
+					Decision: e.ID,
+					Detail:   map[string]any{"checks": checks, "source": source},
+				},
+			); err != nil {
 				return out, err
 			}
 		}
@@ -634,7 +680,7 @@ func PendingDecisions(cfg Config, project string) []LedgerEvent {
 	latest := map[string]LedgerEvent{}
 	var order []string
 	for _, e := range events {
-		if e.Event == "decide" && (project == "" || e.Project == project) {
+		if e.Event == eventDecide && (project == "" || e.Project == project) {
 			key := e.Project + "\n" + e.File
 			if _, ok := latest[key]; !ok {
 				order = append(order, key)
@@ -725,7 +771,7 @@ func writeKeepingAge(path, text string) error {
 func unlinkFromIndexes(dir, file string, dryRun bool) (map[string][]string, error) {
 	touched := map[string][]string{}
 	for _, name := range listDir(dir) {
-		if !strings.HasSuffix(name, ".md") || name == file || (name != "MEMORY.md" && !reIndexName.Test(name)) {
+		if !strings.HasSuffix(name, ".md") || name == file || (name != IndexFile && !reIndexName.Test(name)) {
 			continue
 		}
 		p := filepath.Join(dir, name)
@@ -760,7 +806,15 @@ func BackupMemory(cfg Config, project string, now time.Time) (string, error) {
 		return "", err
 	}
 	out := filepath.Join(dir, fmt.Sprintf("%s-%s.tgz", project, reStampChars.ReplaceAllLiteral(ISO(now), "-")))
-	cmd := exec.Command("tar", "-czf", out, "-C", filepath.Dir(MemoryDir(cfg, project)), "memory") //nolint:gosec // fixed program
+	cmd := exec.CommandContext(
+		context.Background(),
+		"tar",
+		"-czf",
+		out,
+		"-C",
+		filepath.Dir(MemoryDir(cfg, project)),
+		"memory",
+	) //nolint:gosec // fixed program
 	if msg, err := cmd.CombinedOutput(); err != nil {
 		return "", fmt.Errorf("backup failed, nothing was changed: %s", strings.TrimSpace(string(msg)))
 	}
@@ -798,7 +852,11 @@ func linkForms(file, name string) (md, wiki *jsRe) {
 			names = append(names, escapeRe(n))
 		}
 	}
-	return mustRe(`\]\((?:\./)?` + escapeRe(file) + `((?:#[^)]*)?)\)`), mustRe(`\[\[\s*(?:` + strings.Join(names, "|") + `)\s*((?:\|[^\]]*)?)\]\]`)
+	return mustRe(
+			`\]\((?:\./)?` + escapeRe(file) + `((?:#[^)]*)?)\)`,
+		), mustRe(
+			`\[\[\s*(?:` + strings.Join(names, "|") + `)\s*((?:\|[^\]]*)?)\]\]`,
+		)
 }
 
 func noteName(path string) string {
@@ -864,7 +922,10 @@ func RelinkNotes(cfg Config, project, from, to string, dryRun bool, now time.Tim
 	}
 	dir := MemoryDir(cfg, project)
 	if exists(filepath.Join(dir, from)) {
-		return nil, fmt.Errorf("%s is still in memory. Links to a live note are not redirected; merge or archive it first", from)
+		return nil, fmt.Errorf(
+			"%s is still in memory. Links to a live note are not redirected; merge or archive it first",
+			from,
+		)
 	}
 	if !exists(filepath.Join(dir, to)) {
 		return nil, fmt.Errorf("no such note: %s in %s", to, project)
@@ -874,7 +935,17 @@ func RelinkNotes(cfg Config, project, from, to string, dryRun bool, now time.Tim
 		return touched, err
 	}
 	if !dryRun && len(touched) > 0 {
-		err = AppendLedger(cfg, LedgerEvent{Event: "relink", ID: newID(from), TS: ISO(now), Project: project, File: from, Detail: map[string]any{"to": to, "touched": touched}})
+		err = AppendLedger(
+			cfg,
+			LedgerEvent{
+				Event:   "relink",
+				ID:      newID(from),
+				TS:      ISO(now),
+				Project: project,
+				File:    from,
+				Detail:  map[string]any{"to": to, "touched": touched},
+			},
+		)
 	}
 	return touched, err
 }
@@ -885,7 +956,7 @@ func ArchivedNotes(cfg Config, project string) map[string]Archived {
 	events := readLedgerQuiet(cfg)
 	decisions := map[string]LedgerEvent{}
 	for _, e := range events {
-		if e.Event == "decide" {
+		if e.Event == eventDecide {
 			decisions[e.ID] = e
 		}
 	}
@@ -928,7 +999,16 @@ func DistilledBody(d LedgerEvent, originalBytes int64, archivedTo string, now ti
 			elsewhere = append(elsewhere, l)
 		}
 	}
-	lines := []string{fmt.Sprintf("> Distilled %s from a %s note. %s Full text: `%s` (`librarian restore %s` brings it back).", IsoDay(now), FmtBytes(originalBytes), oneLine(d.Reason), Tildify(archivedTo), d.File)}
+	lines := []string{
+		fmt.Sprintf(
+			"> Distilled %s from a %s note. %s Full text: %#q (`librarian restore %s` brings it back).",
+			IsoDay(now),
+			FmtBytes(originalBytes),
+			oneLine(d.Reason),
+			Tildify(archivedTo),
+			d.File,
+		),
+	}
 	if d.Evidence != "" {
 		lines = append(lines, "> Checked against: "+oneLine(d.Evidence))
 	}
@@ -950,7 +1030,10 @@ func WithDescription(frontmatter, description string) string {
 	if description == "" || !reDescriptionLine.Test(frontmatter) {
 		return frontmatter
 	}
-	return reDescriptionLine.ReplaceFirst(frontmatter, func([]string) string { return "description: " + jsonString(description) })
+	return reDescriptionLine.ReplaceFirst(
+		frontmatter,
+		func([]string) string { return "description: " + jsonString(description) },
+	)
 }
 
 // ApplyOptions limits and shapes an apply run.
@@ -1014,7 +1097,18 @@ func ApplyDecisions(cfg Config, project string, opts ApplyOptions) (ApplyResult,
 		if result.Backup != "" {
 			detail["backup"] = result.Backup
 		}
-		return AppendLedger(cfg, LedgerEvent{Event: "apply", ID: newID(a.Decision.ID), TS: ISO(now), Project: project, File: a.Decision.File, Decision: a.Decision.ID, Detail: detail})
+		return AppendLedger(
+			cfg,
+			LedgerEvent{
+				Event:    "apply",
+				ID:       newID(a.Decision.ID),
+				TS:       ISO(now),
+				Project:  project,
+				File:     a.Decision.File,
+				Decision: a.Decision.ID,
+				Detail:   detail,
+			},
+		)
 	}
 
 	for _, d := range pending {
@@ -1032,13 +1126,23 @@ func ApplyDecisions(cfg Config, project string, opts ApplyOptions) (ApplyResult,
 func applyOne(cfg Config, dir, archiveDir string, d LedgerEvent, dry bool, now time.Time) (Applied, error) {
 	src := filepath.Join(dir, d.File)
 	st, err := os.Stat(src)
+	if errors.Is(err, fs.ErrNotExist) {
+		// A missing note is reported, not an error.
+		return Applied{Decision: d, Skipped: "note no longer exists"}, nil
+	}
 	if err != nil {
-		return Applied{Decision: d, Skipped: "note no longer exists"}, nil //nolint:nilerr // a missing note is reported, not an error
+		return Applied{}, err
 	}
 	// The ruling was made on the text as it stood. If someone has edited the note since, the ruling is about
 	// an older note: leave it alone and ask for a fresh read. Flags do not count, they keep the note's age.
 	if editedAt := ISO(st.ModTime()); editedAt > d.TS {
-		return Applied{Decision: d, Skipped: fmt.Sprintf("edited %s UTC, after it was ruled on; read it again and decide again", strings.Replace(cut(editedAt, 16), "T", " ", 1))}, nil
+		return Applied{
+			Decision: d,
+			Skipped: fmt.Sprintf(
+				"edited %s UTC, after it was ruled on; read it again and decide again",
+				strings.Replace(cut(editedAt, 16), "T", " ", 1),
+			),
+		}, nil
 	}
 	if d.Action == "demote" {
 		idx, err := unlinkFromIndexes(dir, d.File, dry)
@@ -1113,7 +1217,13 @@ func applyOne(cfg Config, dir, archiveDir string, d LedgerEvent, dry bool, now t
 			if err != nil {
 				return Applied{}, err
 			}
-			text := fmt.Sprintf("%s\n\n## Carried over from %s (%s)\n\n%s\n", strings.TrimRight(current, " \t\r\n"), d.File, IsoDay(now), bullets(carried))
+			text := fmt.Sprintf(
+				"%s\n\n## Carried over from %s (%s)\n\n%s\n",
+				strings.TrimRight(current, " \t\r\n"),
+				d.File,
+				IsoDay(now),
+				bullets(carried),
+			)
 			if err := atomicWrite(target, text); err != nil {
 				return Applied{}, err
 			}
@@ -1194,7 +1304,11 @@ func RestoreNote(cfg Config, project, file string, now time.Time) (Restored, err
 	replaced := ""
 	if exists(to) {
 		if last.detailStr("wrote") != file {
-			return Restored{}, fmt.Errorf("%s exists again in memory; not overwriting it; the archived copy stays at %s", file, from)
+			return Restored{}, fmt.Errorf(
+				"%s exists again in memory; not overwriting it; the archived copy stays at %s",
+				file,
+				from,
+			)
 		}
 		replaced = fmt.Sprintf("%s.distilled-%s", from, IsoDay(now))
 		if err := os.Rename(to, replaced); err != nil {
@@ -1216,7 +1330,18 @@ func RestoreNote(cfg Config, project, file string, now time.Time) (Restored, err
 	if replaced != "" {
 		detail["replaced"] = replaced
 	}
-	err = AppendLedger(cfg, LedgerEvent{Event: "restore", ID: newID(file), TS: ISO(now), Project: project, File: file, Decision: last.Decision, Detail: detail})
+	err = AppendLedger(
+		cfg,
+		LedgerEvent{
+			Event:    "restore",
+			ID:       newID(file),
+			TS:       ISO(now),
+			Project:  project,
+			File:     file,
+			Decision: last.Decision,
+			Detail:   detail,
+		},
+	)
 	return Restored{RestoredTo: to, FormerIndexEntries: former, Replaced: replaced}, err
 }
 
@@ -1282,7 +1407,17 @@ func FlagNote(cfg Config, project, file, kind, text string, now time.Time) (adde
 	if err := writeKeepingAge(p, head+sep+line+"\n\n"+body); err != nil {
 		return false, line, err
 	}
-	err = AppendLedger(cfg, LedgerEvent{Event: "flag", ID: newID(file), TS: ISO(now), Project: project, File: file, Detail: map[string]any{"kind": kind, "text": clean}})
+	err = AppendLedger(
+		cfg,
+		LedgerEvent{
+			Event:   "flag",
+			ID:      newID(file),
+			TS:      ISO(now),
+			Project: project,
+			File:    file,
+			Detail:  map[string]any{detailKind: kind, "text": clean},
+		},
+	)
 	return true, line, err
 }
 
@@ -1320,11 +1455,14 @@ func UnflagNote(cfg Config, project, file, kind, text string, now time.Time) (in
 		if k == "" {
 			k = "all"
 		}
-		detail := map[string]any{"kind": k, "removed": removed}
+		detail := map[string]any{detailKind: k, "removed": removed}
 		if part != "" {
 			detail["text"] = part
 		}
-		err = AppendLedger(cfg, LedgerEvent{Event: "unflag", ID: newID(file), TS: ISO(now), Project: project, File: file, Detail: detail})
+		err = AppendLedger(
+			cfg,
+			LedgerEvent{Event: "unflag", ID: newID(file), TS: ISO(now), Project: project, File: file, Detail: detail},
+		)
 	}
 	return removed, err
 }
@@ -1340,7 +1478,7 @@ func relabelInIndexes(dir string, d LedgerEvent, dry bool) (Applied, error) {
 	var hits []hit
 	texts := map[string][]string{}
 	for _, name := range listDir(dir) {
-		if !strings.HasSuffix(name, ".md") || name == d.File || (name != "MEMORY.md" && !reIndexName.Test(name)) {
+		if !strings.HasSuffix(name, ".md") || name == d.File || (name != IndexFile && !reIndexName.Test(name)) {
 			continue
 		}
 		text, err := readText(filepath.Join(dir, name))
@@ -1363,7 +1501,14 @@ func relabelInIndexes(dir string, d LedgerEvent, dry bool) (Applied, error) {
 		for _, h := range hits {
 			where = append(where, fmt.Sprintf("%s:%d", h.index, h.line+1))
 		}
-		return Applied{Decision: d, Skipped: fmt.Sprintf("%d index lines link to it (%s); reword the one you meant by hand", len(hits), strings.Join(where, ", "))}, nil
+		return Applied{
+			Decision: d,
+			Skipped: fmt.Sprintf(
+				"%d index lines link to it (%s); reword the one you meant by hand",
+				len(hits),
+				strings.Join(where, ", "),
+			),
+		}, nil
 	}
 	h := hits[0]
 	lines := texts[h.index]
@@ -1386,7 +1531,15 @@ func relabelInIndexes(dir string, d LedgerEvent, dry bool) (Applied, error) {
 		}
 	}
 	if len(dropped) > 0 {
-		return Applied{Decision: d, Skipped: fmt.Sprintf("the new line would drop the link(s) to %s that %s:%d holds; keep them in it", strings.Join(dropped, ", "), h.index, h.line+1)}, nil
+		return Applied{
+			Decision: d,
+			Skipped: fmt.Sprintf(
+				"the new line would drop the link(s) to %s that %s:%d holds; keep them in it",
+				strings.Join(dropped, ", "),
+				h.index,
+				h.line+1,
+			),
+		}, nil
 	}
 	lead := old[:len(old)-len(strings.TrimLeft(old, " \t"))]
 	lines[h.line] = lead + d.IndexLine

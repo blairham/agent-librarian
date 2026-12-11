@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Blair Hamilton
+// SPDX-License-Identifier: Apache-2.0
+
 package command
 
 import (
@@ -59,7 +62,12 @@ func (c *ScanCommand) Run(args []string) int {
 	if err != nil {
 		return c.fail(err)
 	}
-	so := librarian.ScanOptions{NoTranscripts: opts.NoTranscripts, GH: opts.GH, Tickets: opts.Tickets, Scheduled: opts.Scheduled}
+	so := librarian.ScanOptions{
+		NoTranscripts: opts.NoTranscripts,
+		GH:            opts.GH,
+		Tickets:       opts.Tickets,
+		Scheduled:     opts.Scheduled,
+	}
 	if c.project != "" {
 		// A part of the key, as every other command takes it; before the first scan only the full key is known.
 		key := c.project
@@ -93,7 +101,13 @@ func (c *ScanCommand) Run(args []string) int {
 		return 0
 	}
 	t := res.Transcripts
-	c.out("Transcripts: %d on disk, %d read now, %d unchanged, %d gone since last scan.", t.Files, t.Digested, t.Kept, t.Gone)
+	c.out(
+		"Transcripts: %d on disk, %d read now, %d unchanged, %d gone since last scan.",
+		t.Files,
+		t.Digested,
+		t.Kept,
+		t.Gone,
+	)
 	c.out("Prompts on record: %d. Tools catalogued: %d.", res.Prompts, res.Tools)
 	for _, p := range res.Projects {
 		note := ""

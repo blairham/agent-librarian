@@ -1,5 +1,9 @@
 # agent-librarian
 
+[![CI](https://github.com/blairham/agent-librarian/actions/workflows/ci.yml/badge.svg)](https://github.com/blairham/agent-librarian/actions/workflows/ci.yml)
+[![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/blairham/agent-librarian/badge)](https://scorecard.dev/viewer/?uri=github.com/blairham/agent-librarian)
+[![License](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
+
 Memory hygiene and a tool catalog for coding agents. A Go port of
 [gesposito/agent-librarian](https://github.com/gesposito/agent-librarian).
 
@@ -40,8 +44,17 @@ It also does two related jobs:
 ## Install
 
 ```sh
+brew install blairham/tap/librarian
+```
+
+or with Go:
+
+```sh
 go install github.com/blairham/agent-librarian/cmd/librarian@latest
 ```
+
+Release archives are signed and carry build provenance; [SECURITY.md](SECURITY.md#verifying-a-release)
+shows how to verify them.
 
 From a checkout, `make install` builds the binary into `$(go env GOPATH)/bin`. Set
 `INSTALL_DIR=...` to put it elsewhere. asdf's Go sets `GOBIN` to a version folder that is not on
@@ -359,15 +372,18 @@ work with this one. That has not yet been tried on a real data folder.
 make build      # build/librarian
 make install    # into $(go env GOPATH)/bin
 make test       # go test -race ./...
-make check      # vet + test
+make check      # vet + test (what CI runs; push and read CI rather than running it locally)
 make docs       # regenerate docs/cli.md after changing a command
 ```
 
 The layout follows HashiCorp Nomad. There is one file per command in `command/`, each embedding
 `Meta` for the shared flags and output, and `Commands()` is the factory. `AGENTS.md` has the
 checklist for adding a command. Tests run against a synthetic Claude home in
-`internal/testfixture` and never touch the real one.
+`internal/testfixture` and never touch the real one. [CONTRIBUTING.md](CONTRIBUTING.md) has the rules
+for a pull request.
 
 ## License
 
-MIT. See [LICENSE](LICENSE).
+Apache-2.0. See [LICENSE](LICENSE). agent-librarian is a port of
+[gesposito/agent-librarian](https://github.com/gesposito/agent-librarian), which is MIT-licensed;
+its notice is kept in [NOTICE](NOTICE).

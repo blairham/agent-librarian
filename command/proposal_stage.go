@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Blair Hamilton
+// SPDX-License-Identifier: Apache-2.0
+
 package command
 
 import (
@@ -84,7 +87,19 @@ func (c *ProposalStageCommand) Run(args []string) int {
 			dropped = append(dropped, res.Candidate)
 			continue
 		}
-		p, err := librarian.Propose(cfg, librarian.ProposalInput{Candidate: str(row["candidate"]), Name: str(row["name"]), Description: str(row["description"]), Type: str(row["type"]), Body: str(row["body"]), File: str(row["file"]), By: by}, time.Time{})
+		p, err := librarian.Propose(
+			cfg,
+			librarian.ProposalInput{
+				Candidate:   str(row["candidate"]),
+				Name:        str(row["name"]),
+				Description: str(row["description"]),
+				Type:        str(row["type"]),
+				Body:        str(row["body"]),
+				File:        str(row["file"]),
+				By:          by,
+			},
+			time.Time{},
+		)
 		if err != nil {
 			return c.fail(err)
 		}
@@ -104,6 +119,11 @@ func (c *ProposalStageCommand) Run(args []string) int {
 	if len(dropped) > 0 {
 		drop = fmt.Sprintf("; dropped %d candidate(s)", len(dropped))
 	}
-	c.out("Staged %d proposal(s) in %s%s. Memory is unchanged: 'librarian proposal accept <proposal>' writes one.", len(staged), librarian.Tildify(filepath.Join(cfg.DataDir, "proposals")), drop)
+	c.out(
+		"Staged %d proposal(s) in %s%s. Memory is unchanged: 'librarian proposal accept <proposal>' writes one.",
+		len(staged),
+		librarian.Tildify(filepath.Join(cfg.DataDir, "proposals")),
+		drop,
+	)
 	return 0
 }
