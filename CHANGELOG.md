@@ -8,6 +8,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Pre-stable releases (`v0.x.y`)
 make no API-stability promise.
 
+## [0.0.1](https://github.com/blairham/agent-librarian/compare/v0.0.0...v0.0.1) (2026-12-11)
+
+
+### Fixed
+
+* **schedule:** stop padding every line of the printed entry ([#6](https://github.com/blairham/agent-librarian/issues/6)) ([a4ece74](https://github.com/blairham/agent-librarian/commit/a4ece7476567b9e440df3a6143f5f6c4eadd6ad6))
+
 ## [0.0.0] - 2026-12-11
 
 ### Added
