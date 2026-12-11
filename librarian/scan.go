@@ -845,6 +845,12 @@ func scanLocked(cfg Config, opts ScanOptions, now time.Time) (ScanResult, error)
 			projects = append(projects, p)
 		}
 	}
+	// A project replaces its rows only when the loop below visits it, and that loop visits only folders
+	// that exist. Without this, a project whose folder was deleted keeps its notes and findings from the
+	// last scan in the index forever, and status keeps listing it.
+	if clearErr := clearRemovedProjects(cfg, db, opts.Projects); clearErr != nil {
+		return ScanResult{}, clearErr
+	}
 
 	result := ScanResult{Projects: []ScanProject{}}
 	if !opts.NoTranscripts {
@@ -1017,6 +1023,38 @@ func writeCatalog(db *Store, catalog []ToolEntry) error {
 				e.Description,
 				strings.ReplaceAll(e.Intent, "-", " "),
 			); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+}
+
+// clearRemovedProjects drops the rows of every indexed project whose folder under the projects
+// directory is gone. A scan limited to some projects (requested) only clears those.
+func clearRemovedProjects(cfg Config, db *Store, requested []string) error {
+	candidates := requested
+	if len(candidates) == 0 {
+		rows, err := db.queryMaps("SELECT project FROM notes UNION SELECT project FROM findings")
+		if err != nil {
+			return err
+		}
+		for _, r := range rows {
+			candidates = append(candidates, str(r["project"]))
+		}
+	}
+	var gone []string
+	for _, p := range candidates {
+		if p != "" && !isDir(filepath.Join(ProjectsDir(cfg), p)) {
+			gone = append(gone, p)
+		}
+	}
+	if len(gone) == 0 {
+		return nil
+	}
+	return withTx(db, func(tx *sql.Tx) error {
+		for _, p := range gone {
+			if err := clearProject(tx, p); err != nil {
 				return err
 			}
 		}
