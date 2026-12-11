@@ -1,6 +1,10 @@
+// SPDX-FileCopyrightText: 2026 Blair Hamilton
+// SPDX-License-Identifier: Apache-2.0
+
 package librarian
 
 import (
+	"context"
 	"database/sql"
 	"encoding/json"
 	"errors"
@@ -81,8 +85,8 @@ func toNoteRow(r map[string]any, now time.Time) NoteRow {
 	n := NoteRow{
 		Project: str(r["project"]), File: str(r["file"]), Kind: str(r["kind"]),
 		Name: ns(r["name"]), Description: ns(r["description"]), Type: ns(r["type"]),
-		Bytes: i64(r["bytes"]), Touched: str(r["touched"]), Born: str(r["born"]),
-		Score: f64(r["score"]), Action: str(r["action"]), body: str(r["body"]),
+		Bytes: i64(r[detailBytes]), Touched: str(r["touched"]), Born: str(r["born"]),
+		Score: f64(r[detailScore]), Action: str(r["action"]), body: str(r["body"]),
 	}
 	if r["depth"] != nil {
 		d := i64(r["depth"])
@@ -94,7 +98,14 @@ func toNoteRow(r map[string]any, now time.Time) NoteRow {
 }
 
 func toFinding(r map[string]any) FindingRow {
-	f := FindingRow{Project: str(r["project"]), File: str(r["file"]), Check: str(r["check_id"]), Severity: str(r["severity"]), Detail: str(r["detail"]), Related: []string{}}
+	f := FindingRow{
+		Project:  str(r["project"]),
+		File:     str(r["file"]),
+		Check:    str(r["check_id"]),
+		Severity: str(r["severity"]),
+		Detail:   str(r["detail"]),
+		Related:  []string{},
+	}
 	_ = json.Unmarshal([]byte(orDefault(str(r["related"]), "[]")), &f.Related)
 	return f
 }
@@ -107,7 +118,9 @@ func DefaultProject(cfg Config, wanted string) (string, error) {
 	switch {
 	case err == nil:
 		defer func() { _ = db.Close() }()
-		if rows, err = db.queryMaps("SELECT project, COUNT(*) n FROM notes WHERE kind = 'note' GROUP BY project ORDER BY n DESC"); err != nil {
+		if rows, err = db.queryMaps(
+			"SELECT project, COUNT(*) n FROM notes WHERE kind = 'note' GROUP BY project ORDER BY n DESC",
+		); err != nil {
 			return "", err
 		}
 	case wanted == "":
@@ -224,7 +237,11 @@ func GetScanHealth(cfg Config, now time.Time) ScanHealth {
 	if out.Late {
 		when := "No scan has run yet"
 		if out.AgeDays != nil {
-			when = fmt.Sprintf("The last scan was %d days ago, more than half the %d-day transcript retention", *out.AgeDays, retention)
+			when = fmt.Sprintf(
+				"The last scan was %d days ago, more than half the %d-day transcript retention",
+				*out.AgeDays,
+				retention,
+			)
 		}
 		risk := "No transcript is waiting, so nothing is at risk yet."
 		if undigested > 0 {
@@ -234,7 +251,11 @@ func GetScanHealth(cfg Config, now time.Time) ScanHealth {
 			}
 			risk = fmt.Sprintf("%d transcript(s) are not digested; the oldest is due to be deleted %s.", undigested, due)
 		}
-		out.Warning = fmt.Sprintf("%s. %s Run `librarian scan`; `librarian schedule` prints an entry that runs it daily.", when, risk)
+		out.Warning = fmt.Sprintf(
+			"%s. %s Run `librarian scan`; `librarian schedule` prints an entry that runs it daily.",
+			when,
+			risk,
+		)
 	}
 	return out
 }
@@ -312,7 +333,9 @@ func GetStatus(cfg Config, now time.Time) (Status, error) {
 	}
 	db.GetMeta("gh", &out.PrStatesChecked)
 	var at sql.NullString
-	_ = db.QueryRow("SELECT MAX(fetched) FROM pr_states").Scan(&at)
+	if qerr := db.QueryRowContext(context.Background(), "SELECT MAX(fetched) FROM pr_states").Scan(&at); qerr != nil {
+		return out, qerr
+	}
 	out.PrStatesAsOf = at.String
 	db.GetMeta("ticketsLookedUp", &out.TicketStatesAsOf)
 	var stores []StoreStatus
@@ -336,7 +359,7 @@ func GetStatus(cfg Config, now time.Time) (Status, error) {
 	out.PendingDecisions = len(PendingDecisions(cfg, ""))
 	out.ProposalsWaiting = len(ListProposals(cfg))
 	for _, e := range readLedgerQuiet(cfg) {
-		if e.Event == "decide" {
+		if e.Event == eventDecide {
 			out.DecisionsLogged++
 		}
 	}
@@ -365,7 +388,7 @@ func projectStatus(cfg Config, db *Store, project string, now time.Time) (Projec
 	for _, r := range rows {
 		n := toNoteRow(r, now)
 		ps.Bytes += n.Bytes
-		if n.Kind != "note" {
+		if n.Kind != KindNote {
 			ps.Indexes++
 			if n.Kind == "index-root" && root == nil {
 				nn := n
@@ -391,7 +414,10 @@ func projectStatus(cfg Config, db *Store, project string, now time.Time) (Projec
 			ps.Queue++
 		}
 	}
-	frows, err := db.queryMaps("SELECT check_id, COUNT(DISTINCT file) n FROM findings WHERE project = ? GROUP BY check_id ORDER BY n DESC", project)
+	frows, err := db.queryMaps(
+		"SELECT check_id, COUNT(DISTINCT file) n FROM findings WHERE project = ? GROUP BY check_id ORDER BY n DESC",
+		project,
+	)
 	if err != nil {
 		return ps, err
 	}
@@ -399,7 +425,11 @@ func projectStatus(cfg Config, db *Store, project string, now time.Time) (Projec
 		ps.Findings.Add(str(f["check_id"]), int(i64(f["n"])))
 	}
 	if root != nil {
-		ps.Index = &IndexStatus{Bytes: root.Bytes, Lines: len(strings.Split(root.body, "\n")), BudgetPct: int(jsRound(100 * float64(root.Bytes) / float64(cfg.IndexBudget.Bytes)))}
+		ps.Index = &IndexStatus{
+			Bytes:     root.Bytes,
+			Lines:     len(strings.Split(root.body, "\n")),
+			BudgetPct: int(jsRound(100 * float64(root.Bytes) / float64(cfg.IndexBudget.Bytes))),
+		}
 	}
 	return ps, nil
 }
@@ -464,14 +494,20 @@ func Queue(cfg Config, opts QueueOptions) ([]QueueItem, error) {
 		args = append(args, opts.Action)
 	}
 	if opts.Check != "" {
-		where = append(where, "EXISTS (SELECT 1 FROM findings f WHERE f.project = notes.project AND f.file = notes.file AND f.check_id LIKE ?)")
+		where = append(
+			where,
+			"EXISTS (SELECT 1 FROM findings f WHERE f.project = notes.project AND f.file = notes.file AND f.check_id LIKE ?)",
+		)
 		args = append(args, opts.Check+"%")
 	}
 	top := opts.Top
 	if top == 0 {
 		top = 25
 	}
-	rows, err := db.queryMaps("SELECT * FROM notes WHERE "+strings.Join(where, " AND ")+" ORDER BY score DESC, touched ASC LIMIT ?", append(args, top)...)
+	rows, err := db.queryMaps(
+		"SELECT * FROM notes WHERE "+strings.Join(where, " AND ")+" ORDER BY score DESC, touched ASC LIMIT ?",
+		append(args, top)...,
+	)
 	if err != nil {
 		return nil, err
 	}
@@ -565,7 +601,14 @@ func GetNoteInfo(cfg Config, ref, project string, now time.Time) (*NoteInfo, err
 			decisions = append(decisions, e)
 		}
 	}
-	return &NoteInfo{NoteRow: n, Path: filepath.Join(MemoryDir(cfg, n.Project), n.File), Body: n.body, Findings: fs, Flags: ReadFlags(n.body), Decisions: decisions}, nil
+	return &NoteInfo{
+		NoteRow:   n,
+		Path:      filepath.Join(MemoryDir(cfg, n.Project), n.File),
+		Body:      n.body,
+		Findings:  fs,
+		Flags:     ReadFlags(n.body),
+		Decisions: decisions,
+	}, nil
 }
 
 // RecallHit is one search result.
@@ -621,8 +664,11 @@ func Recall(cfg Config, query string, opts RecallOptions) ([]RecallHit, error) {
 			scope = "AND notes_fts.project = ?"
 			args = append(args, opts.Project)
 		}
-		return db.queryMaps(`SELECT n.*, snippet(notes_fts, 4, '«', '»', ' … ', 18) snip FROM notes_fts JOIN notes n ON n.project = notes_fts.project AND n.file = notes_fts.file
-           WHERE notes_fts MATCH ? `+scope+` ORDER BY bm25(notes_fts, 0, 0, 6, 4, 1) LIMIT ?`, append(args, k)...)
+		return db.queryMaps(
+			`SELECT n.*, snippet(notes_fts, 4, '«', '»', ' … ', 18) snip FROM notes_fts JOIN notes n ON n.project = notes_fts.project AND n.file = notes_fts.file
+           WHERE notes_fts MATCH ? `+scope+` ORDER BY bm25(notes_fts, 0, 0, 6, 4, 1) LIMIT ?`,
+			append(args, k)...,
+		)
 	}
 	rows, err := run(FtsQuery(query))
 	if err != nil {
@@ -654,7 +700,20 @@ func Recall(cfg Config, query string, opts RecallOptions) ([]RecallHit, error) {
 		for _, f := range flags {
 			cautions = append([]string{f}, cautions...)
 		}
-		hits = append(hits, RecallHit{Project: n.Project, File: n.File, Name: n.Name, Description: n.Description, Type: n.Type, Snippet: collapseSpace(str(r["snip"])), AgeDays: n.AgeDays, Grade: n.Provenance.Grade, Cautions: cautions})
+		hits = append(
+			hits,
+			RecallHit{
+				Project:     n.Project,
+				File:        n.File,
+				Name:        n.Name,
+				Description: n.Description,
+				Type:        n.Type,
+				Snippet:     collapseSpace(str(r["snip"])),
+				AgeDays:     n.AgeDays,
+				Grade:       n.Provenance.Grade,
+				Cautions:    cautions,
+			},
+		)
 	}
 	return append(hits, recallStores(db, cfg, query, min(3, k), now)...), nil
 }
@@ -663,8 +722,12 @@ func Recall(cfg Config, query string, opts RecallOptions) ([]RecallHit, error) {
 // after this harness's own.
 func recallStores(db *Store, cfg Config, query string, k int, now time.Time) []RecallHit {
 	run := func(match string) ([]map[string]any, error) {
-		return db.queryMaps(`SELECT s.*, snippet(store_notes_fts, 4, '«', '»', ' … ', 18) snip FROM store_notes_fts JOIN store_notes s ON s.store = store_notes_fts.store AND s.id = store_notes_fts.id
-         WHERE store_notes_fts MATCH ? ORDER BY bm25(store_notes_fts, 0, 0, 6, 4, 1) LIMIT ?`, match, k)
+		return db.queryMaps(
+			`SELECT s.*, snippet(store_notes_fts, 4, '«', '»', ' … ', 18) snip FROM store_notes_fts JOIN store_notes s ON s.store = store_notes_fts.store AND s.id = store_notes_fts.id
+         WHERE store_notes_fts MATCH ? ORDER BY bm25(store_notes_fts, 0, 0, 6, 4, 1) LIMIT ?`,
+			match,
+			k,
+		)
 	}
 	rows, err := run(FtsQuery(query))
 	if err != nil {
@@ -680,11 +743,29 @@ func recallStores(db *Store, cfg Config, query string, k int, now time.Time) []R
 	for _, r := range rows {
 		age := daysBetweenStr(str(r["touched"]), now)
 		store := str(r["store"])
-		cautions := []string{fmt.Sprintf("held by %s, not by this harness: no check has run on it, and this kit cannot change it", store)}
-		if age > cfg.StaleDays["default"] {
-			cautions = append(cautions, fmt.Sprintf("written %d days ago, past the review age of %d", age, cfg.StaleDays["default"]))
+		cautions := []string{
+			fmt.Sprintf("held by %s, not by this harness: no check has run on it, and this kit cannot change it", store),
 		}
-		out = append(out, RecallHit{Project: "store:" + store, File: str(r["name"]), Name: ns(r["name"]), Description: ns(r["description"]), Snippet: collapseSpace(str(r["snip"])), AgeDays: age, Grade: "-", Cautions: cautions, Source: store})
+		if age > cfg.StaleDays["default"] {
+			cautions = append(
+				cautions,
+				fmt.Sprintf("written %d days ago, past the review age of %d", age, cfg.StaleDays["default"]),
+			)
+		}
+		out = append(
+			out,
+			RecallHit{
+				Project:     "store:" + store,
+				File:        str(r["name"]),
+				Name:        ns(r["name"]),
+				Description: ns(r["description"]),
+				Snippet:     collapseSpace(str(r["snip"])),
+				AgeDays:     age,
+				Grade:       "-",
+				Cautions:    cautions,
+				Source:      store,
+			},
+		)
 	}
 	return out
 }
@@ -707,7 +788,11 @@ func RecallPrompts(cfg Config, query string, k int) ([]PromptHit, error) {
 	if k == 0 {
 		k = 10
 	}
-	rows, err := db.queryMaps("SELECT session, project_path project, ts, text FROM prompts_fts WHERE prompts_fts MATCH ? ORDER BY bm25(prompts_fts) LIMIT ?", FtsQuery(query), k)
+	rows, err := db.queryMaps(
+		"SELECT session, project_path project, ts, text FROM prompts_fts WHERE prompts_fts MATCH ? ORDER BY bm25(prompts_fts) LIMIT ?",
+		FtsQuery(query),
+		k,
+	)
 	if err != nil {
 		return nil, err
 	}
@@ -820,7 +905,10 @@ func CheckDraft(cfg Config, draft string, opts DraftOptions) (DraftCheck, error)
 	if len(toks) > 60 {
 		toks = toks[:60]
 	}
-	lexRows, err := db.queryMaps(`SELECT n.*, bm25(notes_fts, 0, 0, 6, 4, 1) rank FROM notes_fts JOIN notes n ON n.project = notes_fts.project AND n.file = notes_fts.file WHERE notes_fts MATCH ? `+scope+` ORDER BY rank LIMIT 30`, append([]any{FtsAny(strings.Join(toks, " "))}, extra...)...)
+	lexRows, err := db.queryMaps(
+		`SELECT n.*, bm25(notes_fts, 0, 0, 6, 4, 1) rank FROM notes_fts JOIN notes n ON n.project = notes_fts.project AND n.file = notes_fts.file WHERE notes_fts MATCH ? `+scope+` ORDER BY rank LIMIT 30`,
+		append([]any{FtsAny(strings.Join(toks, " "))}, extra...)...,
+	)
 	if err != nil {
 		return DraftCheck{}, err
 	}
@@ -871,7 +959,8 @@ func CheckDraft(cfg Config, draft string, opts DraftOptions) (DraftCheck, error)
 				shared = append(shared, e)
 			}
 		}
-		isLinked := linked[Slug(strings.TrimSuffix(str(row["file"]), ".md"))] || (row["name"] != nil && linked[Slug(str(row["name"]))])
+		isLinked := linked[Slug(strings.TrimSuffix(str(row["file"]), ".md"))] ||
+			(row["name"] != nil && linked[Slug(str(row["name"]))])
 		if len(shared) == 0 && !isLinked {
 			continue
 		}
@@ -1011,10 +1100,18 @@ func draftVerdict(related []DraftRelated) DraftCheck {
 		if len(covers) > 1 {
 			cover, that = "cover", "the one that fits"
 		}
-		advice = fmt.Sprintf("%s already %s this subject. Update %s; do not write a second version. If the draft disagrees with it, say in the old note what changed and why, or flag the contradiction on both.", strings.Join(files(covers), ", "), cover, that)
+		advice = fmt.Sprintf(
+			"%s already %s this subject. Update %s; do not write a second version. If the draft disagrees with it, say in the old note what changed and why, or flag the contradiction on both.",
+			strings.Join(files(covers), ", "),
+			cover,
+			that,
+		)
 	case len(strong) > 0:
 		verdict = "read-first"
-		advice = fmt.Sprintf("Read %s first. If the draft agrees, update that note. If it disagrees, do not write a second version: update the old note and say what changed and why, or flag the contradiction on both.", strings.Join(files(strong), ", "))
+		advice = fmt.Sprintf(
+			"Read %s first. If the draft agrees, update that note. If it disagrees, do not write a second version: update the old note and say what changed and why, or flag the contradiction on both.",
+			strings.Join(files(strong), ", "),
+		)
 	default:
 		verdict = "clear"
 		if len(related) > 0 {
@@ -1073,7 +1170,10 @@ func Tools(cfg Config, filter ToolFilter) ([]ToolEntry, error) {
 		for _, e := range all {
 			byID[e.ID] = e
 		}
-		ids, err := db.queryMaps("SELECT id FROM tools_fts WHERE tools_fts MATCH ? ORDER BY bm25(tools_fts, 0, 8, 3, 5) LIMIT 60", FtsAny(filter.Query))
+		ids, err := db.queryMaps(
+			"SELECT id FROM tools_fts WHERE tools_fts MATCH ? ORDER BY bm25(tools_fts, 0, 8, 3, 5) LIMIT 60",
+			FtsAny(filter.Query),
+		)
 		if err != nil {
 			return nil, err
 		}
@@ -1124,7 +1224,8 @@ func Tools(cfg Config, filter ToolFilter) ([]ToolEntry, error) {
 	}
 	out := []ToolEntry{}
 	for _, e := range entries {
-		if (filter.Intent == "" || e.Intent == filter.Intent) && (filter.Kind == "" || e.Kind == filter.Kind) && (filter.Status == "" || e.hasStatus(filter.Status)) {
+		if (filter.Intent == "" || e.Intent == filter.Intent) && (filter.Kind == "" || e.Kind == filter.Kind) &&
+			(filter.Status == "" || e.hasStatus(filter.Status)) {
 			out = append(out, e)
 		}
 	}
@@ -1187,7 +1288,10 @@ func UnsavedLessons(cfg Config, opts UnsavedOptions) ([]UnsavedLesson, error) {
 		sinceDays = 30
 	}
 	since := ISO(now.Add(-time.Duration(sinceDays) * 24 * time.Hour))
-	rows, err := db.queryMaps("SELECT session, project_path, ts, text, correction, durable FROM prompts WHERE ts >= ? AND (durable = 1 OR correction = 1) AND text NOT LIKE '/%' ORDER BY ts DESC", since)
+	rows, err := db.queryMaps(
+		"SELECT session, project_path, ts, text, correction, durable FROM prompts WHERE ts >= ? AND (durable = 1 OR correction = 1) AND text NOT LIKE '/%' ORDER BY ts DESC",
+		since,
+	)
 	if err != nil {
 		return nil, err
 	}

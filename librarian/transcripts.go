@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Blair Hamilton
+// SPDX-License-Identifier: Apache-2.0
+
 package librarian
 
 import (
@@ -55,8 +58,12 @@ type Digest struct {
 }
 
 var (
-	reCorrection = mustRei(`^(?:no[,.!\s]|nope\b|don'?t\b|do not\b|stop\b|wait\b|actually\b|instead\b|that'?s (?:wrong|not)\b|this is (?:wrong|not)\b|you (?:should|shouldn'?t|forgot|missed|didn'?t)\b|why (?:did|are|do) you\b|i (?:said|told you|asked)\b|not what i\b|wrong\b|revert\b|undo\b)`)
-	reDurable    = mustRei(`\b(?:remember (?:that|this|to)|from now on|going forward|next time|in (?:the )?future|always\b|never\b|as a rule|every time)\b`)
+	reCorrection = mustRei(
+		`^(?:no[,.!\s]|nope\b|don'?t\b|do not\b|stop\b|wait\b|actually\b|instead\b|that'?s (?:wrong|not)\b|this is (?:wrong|not)\b|you (?:should|shouldn'?t|forgot|missed|didn'?t)\b|why (?:did|are|do) you\b|i (?:said|told you|asked)\b|not what i\b|wrong\b|revert\b|undo\b)`,
+	)
+	reDurable = mustRei(
+		`\b(?:remember (?:that|this|to)|from now on|going forward|next time|in (?:the )?future|always\b|never\b|as a rule|every time)\b`,
+	)
 )
 
 func wordSet(s string) map[string]bool {
@@ -68,10 +75,14 @@ func wordSet(s string) map[string]bool {
 }
 
 var (
-	shellWords = wordSet("cd echo printf for do done if then elif else fi while until case esac in function export set unset true false test local return exit source eval read shift wait trap alias declare typeset let break continue pushd popd")
-	wrappers   = wordSet("sudo time env command exec nohup xargs nice caffeinate")
+	shellWords = wordSet(
+		"cd echo printf for do done if then elif else fi while until case esac in function export set unset true false test local return exit source eval read shift wait trap alias declare typeset let break continue pushd popd",
+	)
+	wrappers = wordSet("sudo time env command exec nohup xargs nice caffeinate")
 	// Filters and viewers: their second word is an argument, not a subcommand.
-	noSubcommand = wordSet("grep rg cat head tail sed awk ls find wc sort uniq jq cut tr tee xargs python python3 node bun sh bash zsh rm cp mv mkdir touch chmod curl diff stat du df ps kill lsof open file which printf basename dirname realpath date sleep tar unzip zip sqlite3 perl ruby")
+	noSubcommand = wordSet(
+		"grep rg cat head tail sed awk ls find wc sort uniq jq cut tr tee xargs python python3 node bun sh bash zsh rm cp mv mkdir touch chmod curl diff stat du df ps kill lsof open file which printf basename dirname realpath date sleep tar unzip zip sqlite3 perl ruby",
+	)
 
 	reHeredoc    = mustRe(`<<-?\s*(['"]?)(\w+)\1[\s\S]*?\n\s*\2\b`)
 	reQuoted     = mustRe(`"(?:[^"\\]|\\.)*"|'[^']*'`)
@@ -188,7 +199,9 @@ var shellWrites = []*jsRe{
 	// Copy and move: the last of two operands.
 	mustRe(`\b(?:cp|mv)\s+(?:-\w+\s+)*(?:"[^"\n]+"|'[^'\n]+'|[^\s"';&|]+)\s+` + shellTarget),
 	// An edit in place.
-	mustRe(`\b(?:sed|perl)\s+(?:-[a-hj-oq-z]\w*\s+)*-p?i\S*(?:\s+(?:''|""))?(?:\s+-e)?\s+(?:'[^']*'|"[^"]*")\s+` + shellTarget),
+	mustRe(
+		`\b(?:sed|perl)\s+(?:-[a-hj-oq-z]\w*\s+)*-p?i\S*(?:\s+(?:''|""))?(?:\s+-e)?\s+(?:'[^']*'|"[^"]*")\s+` + shellTarget,
+	),
 	// A file opened for writing or handed to a write call in an inline script.
 	mustRe(`\bopen\(\s*` + shellTarget + `\s*,\s*["'][wa]`),
 	mustRe(`\b(?:writeFileSync|appendFileSync|writeFile|appendFile|Bun\.write)\(\s*` + shellTarget),
@@ -319,7 +332,14 @@ var reMemoryWriteTool = mustRe(`^(Write|Edit|MultiEdit|NotebookEdit)$`)
 // DigestTranscript reduces a transcript to the facts the ledger needs. Only lines that can matter are
 // parsed: transcripts also carry request copies that repeat every message, and those are skipped by type.
 func DigestTranscript(file, session, agent string) (Digest, error) {
-	d := Digest{V: DigestVersion, Session: session, Agent: agent, Tools: map[string]ToolStat{}, Prompts: []PromptRec{}, MemoryWrites: []MemoryWrite{}}
+	d := Digest{
+		V:            DigestVersion,
+		Session:      session,
+		Agent:        agent,
+		Tools:        map[string]ToolStat{},
+		Prompts:      []PromptRec{},
+		MemoryWrites: []MemoryWrite{},
+	}
 	f, err := os.Open(file) //nolint:gosec // the harness's own transcript
 	if err != nil {
 		return d, err
@@ -440,7 +460,10 @@ func digestLine(d *Digest, line, agent string, pending map[string][]string, bump
 	text := strings.TrimSpace(promptText(content))
 	// Harness-injected turns (reminders, command echoes, hand-backs) start with a tag.
 	if text != "" && !strings.HasPrefix(text, "<") && !strings.HasPrefix(text, "[") {
-		d.Prompts = append(d.Prompts, PromptRec{TS: ts, Text: cut(text, 400), Correction: reCorrection.Test(text), Durable: reDurable.Test(text)})
+		d.Prompts = append(
+			d.Prompts,
+			PromptRec{TS: ts, Text: cut(text, 400), Correction: reCorrection.Test(text), Durable: reDurable.Test(text)},
+		)
 	}
 }
 

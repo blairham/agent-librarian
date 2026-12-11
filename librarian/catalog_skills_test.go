@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Blair Hamilton
+// SPDX-License-Identifier: Apache-2.0
+
 package librarian_test
 
 import (
@@ -43,24 +46,52 @@ func TestSkillPointerCopiesAreNotVersions(t *testing.T) {
 	r := f.Repo
 
 	// The Codex stub shape: a relative markdown link to the Claude copy.
-	write(t, filepath.Join(r, ".claude/skills/linked/SKILL.md"), skill("linked", "Run `.claude/skills/linked/run.sh`, then read the output."))
-	write(t, filepath.Join(r, ".agents/skills/linked/SKILL.md"), skill("linked", "Read [the shared procedure](../../../.claude/skills/linked/SKILL.md) and follow it."))
+	write(
+		t,
+		filepath.Join(r, ".claude/skills/linked/SKILL.md"),
+		skill("linked", "Run `.claude/skills/linked/run.sh`, then read the output."),
+	)
+	write(
+		t,
+		filepath.Join(r, ".agents/skills/linked/SKILL.md"),
+		skill("linked", "Read [the shared procedure](../../../.claude/skills/linked/SKILL.md) and follow it."),
+	)
 
 	// The other direction, and a link to the folder rather than the file.
 	write(t, filepath.Join(r, ".agents/skills/reverse/SKILL.md"), skill("reverse", "The whole procedure, written out."))
-	write(t, filepath.Join(r, ".claude/skills/reverse/SKILL.md"), skill("reverse", "Follow [the canonical copy](../../../.agents/skills/reverse/)."))
+	write(
+		t,
+		filepath.Join(r, ".claude/skills/reverse/SKILL.md"),
+		skill("reverse", "Follow [the canonical copy](../../../.agents/skills/reverse/)."),
+	)
 
 	// A code span naming the other copy's folder, as the workspace-root pointers write it.
 	write(t, filepath.Join(r, ".claude/skills/spanned/SKILL.md"), skill("spanned", "The whole procedure, written out."))
-	write(t, filepath.Join(r, ".cursor/skills/spanned/SKILL.md"), skill("spanned", "This is a pointer. The real skill lives at `.claude/skills/spanned/`."))
+	write(
+		t,
+		filepath.Join(r, ".cursor/skills/spanned/SKILL.md"),
+		skill("spanned", "This is a pointer. The real skill lives at `.claude/skills/spanned/`."),
+	)
 
 	// Two full copies that only mention their own scripts: still two versions.
 	write(t, filepath.Join(r, ".claude/skills/forked/SKILL.md"), skill("forked", "Run `.claude/skills/forked/run.sh`."))
-	write(t, filepath.Join(r, ".agents/skills/forked/SKILL.md"), skill("forked", "Run `.agents/skills/forked/run.sh`, an older wording."))
+	write(
+		t,
+		filepath.Join(r, ".agents/skills/forked/SKILL.md"),
+		skill("forked", "Run `.agents/skills/forked/run.sh`, an older wording."),
+	)
 
 	// Each points at the other: neither can be the real one, so both are compared.
-	write(t, filepath.Join(r, ".claude/skills/cycle/SKILL.md"), skill("cycle", "See [the other](../../../.agents/skills/cycle/SKILL.md)."))
-	write(t, filepath.Join(r, ".agents/skills/cycle/SKILL.md"), skill("cycle", "See [the other](../../../.claude/skills/cycle/SKILL.md), reworded."))
+	write(
+		t,
+		filepath.Join(r, ".claude/skills/cycle/SKILL.md"),
+		skill("cycle", "See [the other](../../../.agents/skills/cycle/SKILL.md)."),
+	)
+	write(
+		t,
+		filepath.Join(r, ".agents/skills/cycle/SKILL.md"),
+		skill("cycle", "See [the other](../../../.claude/skills/cycle/SKILL.md), reworded."),
+	)
 
 	got := skillEntries(t, f)
 	for _, name := range []string{"linked", "reverse", "spanned"} {

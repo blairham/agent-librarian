@@ -1,0 +1,64 @@
+name: Bug report
+description: Something librarian did that it should not have
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for the report. **If librarian changed a memory file without
+        an explicit command, wrote outside its data folder and the memory
+        folders, or reached the network unasked, that is a security issue**
+        -- report it privately through Security → Report a vulnerability,
+        not here.
+
+        Memory notes and transcripts can hold private details. Paste only
+        what reproduces the problem, and redact names, paths and anything
+        a session saw.
+  - type: input
+    id: version
+    attributes:
+      label: librarian version or commit
+      description: The output of `librarian version`.
+    validations:
+      required: true
+  - type: dropdown
+    id: part
+    attributes:
+      label: Which part?
+      options:
+        - scan, status or audit
+        - a check (a finding that is wrong or missing)
+        - note, decision or proposal commands
+        - the tool catalog
+        - session search or reflection
+        - the MCP server or the write-time hook
+        - install, schedule or doctor
+        - tui
+        - Homebrew formula
+    validations:
+      required: true
+  - type: input
+    id: os
+    attributes:
+      label: Operating system and install method
+      description: e.g. macOS 15 / Homebrew, Ubuntu 24.04 / go install
+    validations:
+      required: true
+  - type: input
+    id: claude
+    attributes:
+      label: Claude Code version
+      description: The output of `claude --version`, if it matters.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect instead?
+      description: The command you ran, and a minimal note or transcript line that reproduces it.
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Output
+      description: The command's output, ideally with `-json`. Redact anything private.
+      render: shell

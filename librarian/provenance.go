@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Blair Hamilton
+// SPDX-License-Identifier: Apache-2.0
+
 package librarian
 
 import (
@@ -136,8 +139,15 @@ func BuildProvenance(n Note, src ProvenanceSources, now time.Time) Provenance {
 	today := IsoDay(now)
 	r := n.Refs
 	ev := Evidence{
-		PRs: len(r.PRs), Tickets: len(r.Tickets), Commits: len(r.SHAs), Paths: len(r.Paths), URLs: len(r.URLs), Dates: len(r.Dates),
-		Why: reWhy.Test(n.Body),
+		PRs: len(
+			r.PRs,
+		),
+		Tickets: len(r.Tickets),
+		Commits: len(r.SHAs),
+		Paths:   len(r.Paths),
+		URLs:    len(r.URLs),
+		Dates:   len(r.Dates),
+		Why:     reWhy.Test(n.Body),
 	}
 	hasEvidence := ev.PRs+ev.Tickets+ev.Commits+ev.Paths+ev.URLs > 0 || ev.Why
 	var stated []string

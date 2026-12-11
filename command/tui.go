@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Blair Hamilton
+// SPDX-License-Identifier: Apache-2.0
+
 package command
 
 import (
@@ -159,7 +162,10 @@ func (b *browser) View() string {
 		it := b.items[i]
 		line := fmt.Sprintf("%s %s", score(it.Score, 4), cut(it.File, listWidth-6))
 		if i == b.cursor {
-			line = lipgloss.NewStyle().Reverse(true).Width(listWidth).Render(fmt.Sprintf("%-4v %s", it.Score, cut(it.File, listWidth-6)))
+			line = lipgloss.NewStyle().
+				Reverse(true).
+				Width(listWidth).
+				Render(fmt.Sprintf("%-4v %s", it.Score, cut(it.File, listWidth-6)))
 		}
 		rows = append(rows, line)
 	}
@@ -177,7 +183,17 @@ func (b *browser) View() string {
 	right := lipgloss.NewStyle().Width(detailWidth).Height(h).Render(strings.Join(lines, "\n"))
 
 	border := lipgloss.NewStyle().Foreground(colMuted).Render(strings.TrimRight(strings.Repeat("│\n", h), "\n"))
-	header := styles.title.Render("librarian") + styles.muted.Render(fmt.Sprintf("  %s · %d notes on the reading list", b.project, len(b.items)))
+	header := styles.title.Render(
+		"librarian",
+	) + styles.muted.Render(
+		fmt.Sprintf("  %s · %d notes on the reading list", b.project, len(b.items)),
+	)
 	footer := styles.muted.Render("↑/↓ j/k move · enter text · J/K scroll · q quit")
-	return lipgloss.JoinVertical(lipgloss.Left, header, "", lipgloss.JoinHorizontal(lipgloss.Top, list, " ", border, " ", right), footer)
+	return lipgloss.JoinVertical(
+		lipgloss.Left,
+		header,
+		"",
+		lipgloss.JoinHorizontal(lipgloss.Top, list, " ", border, " ", right),
+		footer,
+	)
 }

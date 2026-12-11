@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Blair Hamilton
+// SPDX-License-Identifier: Apache-2.0
+
 package command
 
 import (
@@ -56,7 +59,13 @@ func (c *NoteCheckCommand) Run(args []string) int {
 		return c.emit(res)
 	}
 	for _, x := range res.Related {
-		c.out("%s  %s%s%s", styles.bold.Render(x.File), styles.muted.Render("("+itoa(x.AgeDays)+"d old, grade "), grade(x.Grade), styles.muted.Render(")"))
+		c.out(
+			"%s  %s%s%s",
+			styles.bold.Render(x.File),
+			styles.muted.Render("("+itoa(x.AgeDays)+"d old, grade "),
+			grade(x.Grade),
+			styles.muted.Render(")"),
+		)
 		c.out("    %s\n    %s", deref(x.Description), styles.muted.Render(strings.Join(x.Why, "; ")))
 		for _, f := range x.Flags {
 			c.out("    %s flagged %s", styles.warn.Render("!"), f)

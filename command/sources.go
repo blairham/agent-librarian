@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Blair Hamilton
+// SPDX-License-Identifier: Apache-2.0
+
 package command
 
 import (
@@ -51,7 +54,13 @@ func (c *SourcesCommand) Run(args []string) int {
 		if x.Bytes >= 0 {
 			size = librarian.FmtBytes(x.Bytes)
 		}
-		c.out("  %s %s %s %s", pad(x.What, 58), pad(fmt.Sprintf("%d files", x.Files), 12), pad(size, 10), styles.muted.Render(span))
+		c.out(
+			"  %s %s %s %s",
+			pad(x.What, 58),
+			pad(fmt.Sprintf("%d files", x.Files), 12),
+			pad(size, 10),
+			styles.muted.Render(span),
+		)
 		if x.Note != "" {
 			c.out("      %s", styles.muted.Render(x.Note))
 		}

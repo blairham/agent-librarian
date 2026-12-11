@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Blair Hamilton
+// SPDX-License-Identifier: Apache-2.0
+
 package librarian
 
 import (
@@ -71,13 +74,22 @@ type CheckInput struct {
 // OnTrial are checks new and not yet sampled on real notes. Their findings are reported as context
 // ("info"), so they neither add to a note's score nor show as a caution in recall. A check leaves the
 // list, and gets a weight, once a reader has gone through a sample of its findings (methods/M11).
-var OnTrial = map[string]bool{"stale.symbol-moved": true, "stale.symbol-gone": true, "stale.ticket-state": true, "stale.tool-option": true}
+var OnTrial = map[string]bool{
+	"stale.symbol-moved": true,
+	"stale.symbol-gone":  true,
+	"stale.ticket-state": true,
+	"stale.tool-option":  true,
+}
 
 var (
 	// Words that describe a moment, not a fact. In an old note they are probably no longer true.
-	reVolatile = mustRei(`\b(?:in progress|in review|WIP|not yet (?:merged|shipped|deployed|landed|released|done|fixed)|next steps?|open PR|draft PR|awaiting|waiting (?:on|for)|blocked on|tomorrow|yesterday|this week|next week|this sprint|still (?:open|pending|unmerged|in flight))\b`)
+	reVolatile = mustRei(
+		`\b(?:in progress|in review|WIP|not yet (?:merged|shipped|deployed|landed|released|done|fixed)|next steps?|open PR|draft PR|awaiting|waiting (?:on|for)|blocked on|tomorrow|yesterday|this week|next week|this sprint|still (?:open|pending|unmerged|in flight))\b`,
+	)
 	// A note that says an earlier belief changed. Some other note may still hold the old belief.
-	reChangedBelief = mustRei(`\b(?:supersede[sd]?|(?:was|were|is|are) wrong|correction:|corrected (?:on|from|after)|not true anymore|no longer (?:true|holds|applies|valid|accurate)|disproved|retracted|contrary to (?:what|the earlier|an earlier)|earlier (?:note|claim|belief|reading)|previously (?:thought|believed|claimed|said|assumed))\b`)
+	reChangedBelief = mustRei(
+		`\b(?:supersede[sd]?|(?:was|were|is|are) wrong|correction:|corrected (?:on|from|after)|not true anymore|no longer (?:true|holds|applies|valid|accurate)|disproved|retracted|contrary to (?:what|the earlier|an earlier)|earlier (?:note|claim|belief|reading)|previously (?:thought|believed|claimed|said|assumed))\b`,
+	)
 )
 
 // RepoIndex is what the checks need to know about a repo, gathered once.
@@ -140,7 +152,18 @@ func (r *RepoIndex) FindWord(word string) []string {
 	if r.IsGit {
 		out, _ = runCmd(15*time.Second, "", nil, "git", "-C", r.Root, "grep", "-l", "-w", "-F", "-I", "-e", word)
 	} else {
-		out, _ = runCmd(15*time.Second, r.Root, nil, "grep", "-rlwIF", "--exclude-dir=.git", "--exclude-dir=node_modules", "-e", word, ".")
+		out, _ = runCmd(
+			15*time.Second,
+			r.Root,
+			nil,
+			"grep",
+			"-rlwIF",
+			"--exclude-dir=.git",
+			"--exclude-dir=node_modules",
+			"-e",
+			word,
+			".",
+		)
 	}
 	var files []string
 	for _, l := range nonEmptyLines(out) {
@@ -156,7 +179,16 @@ func (r *RepoIndex) Ignored(paths []string) map[string]bool {
 	if !r.IsGit || len(paths) == 0 {
 		return out
 	}
-	res, _ := runCmd(time.Minute, "", []byte(strings.Join(paths, "\n")+"\n"), "git", "-C", r.Root, "check-ignore", "--stdin")
+	res, _ := runCmd(
+		time.Minute,
+		"",
+		[]byte(strings.Join(paths, "\n")+"\n"),
+		"git",
+		"-C",
+		r.Root,
+		"check-ignore",
+		"--stdin",
+	)
 	for _, l := range nonEmptyLines(res) {
 		out[l] = true
 	}
@@ -174,7 +206,10 @@ func (r *RepoIndex) EverTracked(paths []string) map[string]bool {
 		return hit
 	}
 	// One history walk for all candidates. Literal pathspecs: a note's path must never act as a glob.
-	args := append([]string{"-C", r.Root, "--literal-pathspecs", "log", "--all", "--format=", "--name-only", "--"}, paths...)
+	args := append(
+		[]string{"-C", r.Root, "--literal-pathspecs", "log", "--all", "--format=", "--name-only", "--"},
+		paths...,
+	)
 	res, _ := runCmd(2*time.Minute, "", nil, "git", args...)
 	touched := map[string]bool{}
 	for _, l := range nonEmptyLines(res) {
@@ -211,7 +246,9 @@ type PathReport struct {
 
 var (
 	reWorktree  = mustRe(`(?:^|/)(?:\.claude/worktrees|\.wt|worktrees)/[^/]+`)
-	reKnownGone = mustRei(`\b(?:does(?: not|n't) exist|no longer exists?|never existed|was (?:deleted|removed|dropped)|were (?:deleted|removed)|is gone|are gone|deleted (?:by|in)|removed (?:by|in)|untracked|uncommitted|not (?:committed|tracked)|stray|moved|renamed|squashed|replaced by|left the repo|formerly|used to (?:be|live|sit))\b`)
+	reKnownGone = mustRei(
+		`\b(?:does(?: not|n't) exist|no longer exists?|never existed|was (?:deleted|removed|dropped)|were (?:deleted|removed)|is gone|are gone|deleted (?:by|in)|removed (?:by|in)|untracked|uncommitted|not (?:committed|tracked)|stray|moved|renamed|squashed|replaced by|left the repo|formerly|used to (?:be|live|sit))\b`,
+	)
 	rePlainPath = mustRe("(?<![\\w`/.~])(?:\\.\\./|~/)[\\w.@+-]+(?:/[\\w.@+-]+)*")
 	reHomePath  = mustRe(`^/(?:Users|home)/`)
 	reSkipPath  = mustRe(`[*<>{}$…]|\.\.\.`)
@@ -291,7 +328,12 @@ func otherRoots(paths []string, repo *RepoIndex, body string) []string {
 // ClassifyPaths sorts backticked path tokens against the repo. body is the note text, to see how a
 // path is spoken of.
 func ClassifyPaths(paths []string, repo *RepoIndex, body string) PathReport {
-	out := PathReport{MissingCode: []string{}, GoneWorktrees: []string{}, MissingLocal: []string{}, MovedTo: map[string]string{}}
+	out := PathReport{
+		MissingCode:   []string{},
+		GoneWorktrees: []string{},
+		MissingLocal:  []string{},
+		MovedTo:       map[string]string{},
+	}
 	var undecided []string
 	var roots []string
 	rootsDone := false
@@ -423,13 +465,19 @@ type CodeRefs struct {
 const identPattern = `[A-Za-z_$][\w$]*(?:(?:\.|::|#)[A-Za-z_$][\w$]*)*`
 
 var (
-	reFileToken   = mustRe(`^(?:\./)?[\w.@+-]+(?:/[\w.@+\[\]()-]+)*/[\w.@+\[\]()-]*\.[A-Za-z][A-Za-z0-9]{0,5}$`)
-	reSymbolIn    = mustRe("`(" + identPattern + ")(?:\\(\\))?`[ \\t]*[(,]?[ \\t]*(?:(?:is|are|lives?|sits?|defined|declared|exported|implemented|found|set)[ \\t]+)?(?:in|at|from|inside)[ \\t]+`([^`\\n]{2,200})`")
-	reFileHas     = mustRe("`([^`\\n]{2,200})`[ \\t]+(?:exports?|defines?|declares?|implements?|has|holds|contains)[ \\t]+`(" + identPattern + ")(?:\\(\\))?`")
+	reFileToken = mustRe(`^(?:\./)?[\w.@+-]+(?:/[\w.@+\[\]()-]+)*/[\w.@+\[\]()-]*\.[A-Za-z][A-Za-z0-9]{0,5}$`)
+	reSymbolIn  = mustRe(
+		"`(" + identPattern + ")(?:\\(\\))?`[ \\t]*[(,]?[ \\t]*(?:(?:is|are|lives?|sits?|defined|declared|exported|implemented|found|set)[ \\t]+)?(?:in|at|from|inside)[ \\t]+`([^`\\n]{2,200})`",
+	)
+	reFileHas = mustRe(
+		"`([^`\\n]{2,200})`[ \\t]+(?:exports?|defines?|declares?|implements?|has|holds|contains)[ \\t]+`(" + identPattern + ")(?:\\(\\))?`",
+	)
 	reFileName    = mustRei(`\.(?:mdx?|[cm]?[jt]sx?|json|ya?ml|py|rb|go|rs|sh|sql|toml|lock|txt|s?css|html|env)$`)
-	reSaysChanged = mustRei(`\b(?:renamed|moved|removed|deleted|replaced|dropped|no longer|used to|was called|formerly|is gone|are gone|deprecated)\b`)
-	reLineCite    = mustRe("`([^`\\n]{2,200}?):(\\d{1,6})(?:([-:])(\\d{1,6}))?`")
-	reSymbolSep   = mustRe(`\.|::|#`)
+	reSaysChanged = mustRei(
+		`\b(?:renamed|moved|removed|deleted|replaced|dropped|no longer|used to|was called|formerly|is gone|are gone|deprecated)\b`,
+	)
+	reLineCite  = mustRe("`([^`\\n]{2,200}?):(\\d{1,6})(?:([-:])(\\d{1,6}))?`")
+	reSymbolSep = mustRe(`\.|::|#`)
 )
 
 func stripLine(t string) string {
@@ -588,7 +636,9 @@ func CheckCodeRefs(refs CodeRefs, repo *RepoIndex) CodeReport {
 
 var (
 	// Words that speak of a ticket as work still to come.
-	reOpenWork  = mustRei(`\b(?:blocked (?:on|by)|waiting (?:on|for)|awaiting|pending|depends on|in progress|in review|still open|is open|remains open|not (?:yet )?(?:done|fixed|shipped|merged|released|closed|resolved)|to be (?:done|fixed|handled)|will be (?:done|fixed|handled))\b`)
+	reOpenWork = mustRei(
+		`\b(?:blocked (?:on|by)|waiting (?:on|for)|awaiting|pending|depends on|in progress|in review|still open|is open|remains open|not (?:yet )?(?:done|fixed|shipped|merged|released|closed|resolved)|to be (?:done|fixed|handled)|will be (?:done|fixed|handled))\b`,
+	)
 	reTicketID  = mustRe(`\b[A-Z][A-Z0-9]{1,7}-\d{1,6}\b`)
 	reOption    = mustRei(`^--[a-z0-9][\w-]*`)
 	reListedOpt = mustRei(`(?<![\w-])--(\[no-\])?([a-z0-9][\w-]*)`)
@@ -823,7 +873,18 @@ func (c *checker) add(file, check string, severity Severity, detail string, rela
 	if OnTrial[check] {
 		severity = "info"
 	}
-	c.findings = append(c.findings, Finding{Project: c.in.Project, File: file, Check: check, Severity: severity, Detail: detail, Related: related, Data: data})
+	c.findings = append(
+		c.findings,
+		Finding{
+			Project:  c.in.Project,
+			File:     file,
+			Check:    check,
+			Severity: severity,
+			Detail:   detail,
+			Related:  related,
+			Data:     data,
+		},
+	)
 }
 
 // RunChecks runs every check over one project's notes.
@@ -834,7 +895,7 @@ func RunChecks(in CheckInput) []Finding {
 	var root *Note
 	for i := range in.Notes {
 		n := &in.Notes[i]
-		if n.Kind == "note" {
+		if n.Kind == KindNote {
 			real = append(real, n)
 		}
 		if n.Kind == "index-root" && root == nil {
@@ -879,16 +940,49 @@ func (c *checker) checkStructure(resolve Resolver, real []*Note, root *Note) map
 	// --- the injected index and what it can reach ---
 	if root == nil {
 		if len(real) > 0 {
-			c.add("MEMORY.md", "structure.no-index", "high", fmt.Sprintf("%d notes and no MEMORY.md: nothing is loaded at session start", len(real)), nil, nil)
+			c.add(
+				IndexFile,
+				"structure.no-index",
+				"high",
+				fmt.Sprintf("%d notes and no MEMORY.md: nothing is loaded at session start", len(real)),
+				nil,
+				nil,
+			)
 		}
 	} else {
 		lines := strings.Split(root.Body, "\n")
 		maxBytes, maxLines := cfg.IndexBudget.Bytes, cfg.IndexBudget.Lines
 		pct := int(jsRound(100 * float64(root.Bytes) / float64(maxBytes)))
 		if root.Bytes > int64(maxBytes) || len(lines) > maxLines {
-			c.add(root.File, "structure.index-budget", "high", fmt.Sprintf("MEMORY.md is %d bytes / %d lines, over the %d bytes / %d lines the harness loads: the tail is silently dropped", root.Bytes, len(lines), maxBytes, maxLines), nil, nil)
+			c.add(
+				root.File,
+				"structure.index-budget",
+				"high",
+				fmt.Sprintf(
+					"MEMORY.md is %d bytes / %d lines, over the %d bytes / %d lines the harness loads: the tail is silently dropped",
+					root.Bytes,
+					len(lines),
+					maxBytes,
+					maxLines,
+				),
+				nil,
+				nil,
+			)
 		} else if pct >= 70 {
-			c.add(root.File, "structure.index-budget", "warn", fmt.Sprintf("MEMORY.md is at %d%% of the %d-byte load limit (%d bytes, %d lines)", pct, maxBytes, root.Bytes, len(lines)), nil, nil)
+			c.add(
+				root.File,
+				"structure.index-budget",
+				"warn",
+				fmt.Sprintf(
+					"MEMORY.md is at %d%% of the %d-byte load limit (%d bytes, %d lines)",
+					pct,
+					maxBytes,
+					root.Bytes,
+					len(lines),
+				),
+				nil,
+				nil,
+			)
 		}
 		longest := 0
 		for _, l := range lines {
@@ -899,7 +993,18 @@ func (c *checker) checkStructure(resolve Resolver, real []*Note, root *Note) map
 			lineChars = 1500
 		}
 		if longest > lineChars {
-			c.add(root.File, "structure.index-dense", "info", fmt.Sprintf("longest MEMORY.md line is %d characters (limit %d): dense lines are hard to scan and to edit safely", longest, lineChars), nil, nil)
+			c.add(
+				root.File,
+				"structure.index-dense",
+				"info",
+				fmt.Sprintf(
+					"longest MEMORY.md line is %d characters (limit %d): dense lines are hard to scan and to edit safely",
+					longest,
+					lineChars,
+				),
+				nil,
+				nil,
+			)
 		}
 		if layer := cfg.IndexBudget.LayerBytes; layer > 0 {
 			total := root.Bytes
@@ -912,12 +1017,31 @@ func (c *checker) checkStructure(resolve Resolver, real []*Note, root *Note) map
 				}
 			}
 			if total > int64(layer) {
-				c.add(root.File, "structure.index-layer-budget", "warn", fmt.Sprintf("MEMORY.md and its %d sub-index(es) total %d bytes, over the %d-byte budget: moving lines into a sub-index does not shrink it, retiring them does", len(subs), total, layer), subs, map[string]any{"bytes": total, "budget": layer})
+				c.add(
+					root.File,
+					"structure.index-layer-budget",
+					"warn",
+					fmt.Sprintf(
+						"MEMORY.md and its %d sub-index(es) total %d bytes, over the %d-byte budget: moving lines into a sub-index does not shrink it, retiring them does",
+						len(subs),
+						total,
+						layer,
+					),
+					subs,
+					map[string]any{detailBytes: total, "budget": layer},
+				)
 			}
 		}
 	}
 	for _, f := range c.in.Strays {
-		c.add(f, "structure.stray-file", "warn", "not a note, yet it sits in the memory folder: move it out (a backup belongs in 'librarian memory backup')", nil, nil)
+		c.add(
+			f,
+			"structure.stray-file",
+			"warn",
+			"not a note, yet it sits in the memory folder: move it out (a backup belongs in 'librarian memory backup')",
+			nil,
+			nil,
+		)
 	}
 	depth := linkDepth(resolve, root)
 
@@ -956,12 +1080,24 @@ func (c *checker) checkStructure(resolve Resolver, real []*Note, root *Note) map
 				case g.into == n.File:
 					next = "; this note holds what lasts of it: drop the link"
 				case g.into != "":
-					next = fmt.Sprintf("; what lasts of it is in %s: point the link there (`librarian relink %s %s`) or drop it", g.into, g.file, g.into)
+					next = fmt.Sprintf(
+						"; what lasts of it is in %s: point the link there (`librarian relink %s %s`) or drop it",
+						g.into,
+						g.file,
+						g.into,
+					)
 					related = []string{g.into}
 				default:
 					next = ": drop the link, point it at a note that covers the subject, or restore the note if it is still needed"
 				}
-				c.add(n.File, "structure.link-to-archived", "warn", fmt.Sprintf("links to %s, which was archived on %s%s", g.file, g.date, next), related, nil)
+				c.add(
+					n.File,
+					"structure.link-to-archived",
+					"warn",
+					fmt.Sprintf("links to %s, which was archived on %s%s", g.file, g.date, next),
+					related,
+					nil,
+				)
 			}
 		}
 	}
@@ -976,14 +1112,21 @@ func (c *checker) checkStructure(resolve Resolver, real []*Note, root *Note) map
 		}
 		if len(dangling) > 0 {
 			sev := "warn"
-			if n.Kind == "note" {
+			if n.Kind == KindNote {
 				sev = "info"
 			}
 			shown := dangling
 			if len(shown) > 5 {
 				shown = shown[:5]
 			}
-			c.add(n.File, "structure.dangling-link", sev, fmt.Sprintf("%d link(s) to files that do not exist: %s", len(dangling), strings.Join(shown, ", ")), nil, map[string]any{"dangling": dangling})
+			c.add(
+				n.File,
+				"structure.dangling-link",
+				sev,
+				fmt.Sprintf("%d link(s) to files that do not exist: %s", len(dangling), strings.Join(shown, ", ")),
+				nil,
+				map[string]any{"dangling": dangling},
+			)
 		}
 	}
 	c.checkWikiLinks(resolve)
@@ -1000,13 +1143,24 @@ func (c *checker) checkStructure(resolve Resolver, real []*Note, root *Note) map
 		}
 		if !n.HasFrontmatter {
 			detail := "no frontmatter: the note has no name, description or type to recall it by"
-			if late := strings.Index(n.Body, "\n---\n"); late >= 0 && late < 600 && strings.Contains(n.Body[late:min(len(n.Body), late+600)], "\nname:") {
+			if late := strings.Index(
+				n.Body,
+				"\n---\n",
+			); late >= 0 && late < 600 &&
+				strings.Contains(n.Body[late:min(len(n.Body), late+600)], "\nname:") {
 				detail = "its frontmatter does not start the file: text above the '---' block stops it parsing, so it has no description to recall it by"
 			}
 			c.add(n.File, "structure.no-frontmatter", "warn", detail, nil, nil)
 		} else {
 			if n.Description == "" {
-				c.add(n.File, "structure.no-description", "warn", "no description: recall decides relevance from this line", nil, nil)
+				c.add(
+					n.File,
+					"structure.no-description",
+					"warn",
+					"no description: recall decides relevance from this line",
+					nil,
+					nil,
+				)
 			}
 			if stem := strings.TrimSuffix(n.File, ".md"); n.Name != "" && n.Name != stem && !strings.ContainsAny(n.Name, " \t") {
 				// Only the type prefix or the punctuation differs: the librarian still matches them, but an
@@ -1015,23 +1169,58 @@ func (c *checker) checkStructure(resolve Resolver, real []*Note, root *Note) map
 				if Slug(reTypePrefix.ReplaceAllLiteral(n.Name, "")) == Slug(reTypePrefix.ReplaceAllLiteral(stem, "")) {
 					sev = "info"
 				}
-				c.add(n.File, "structure.name-mismatch", sev, fmt.Sprintf(`name "%s" is not the file name "%s": a [[link]] written from one misses the other`, n.Name, stem), nil, map[string]any{"name": n.Name})
+				c.add(
+					n.File,
+					"structure.name-mismatch",
+					sev,
+					fmt.Sprintf(`name %q is not the file name %q: a [[link]] written from one misses the other`, n.Name, stem),
+					nil,
+					map[string]any{"name": n.Name},
+				)
 			}
 			if n.TypeSource == "top-level" {
-				c.add(n.File, "structure.legacy-type", "info", "type is a top-level key; the current format nests it under metadata", nil, nil)
+				c.add(
+					n.File,
+					"structure.legacy-type",
+					"info",
+					"type is a top-level key; the current format nests it under metadata",
+					nil,
+					nil,
+				)
 			}
 			if n.TypeSource == "filename" || n.TypeSource == "none" {
 				c.add(n.File, "structure.no-type", "warn", "no type in frontmatter", nil, nil)
 			}
 		}
 		if m := reTypePrefix.Find(n.File); m != nil && n.Type != "" && m[1] != n.Type {
-			c.add(n.File, "structure.type-mismatch", "info", fmt.Sprintf("filename says %s, frontmatter says %s", m[1], n.Type), nil, nil)
+			c.add(
+				n.File,
+				"structure.type-mismatch",
+				"info",
+				fmt.Sprintf("filename says %s, frontmatter says %s", m[1], n.Type),
+				nil,
+				nil,
+			)
 		}
 		if n.Bytes > int64(cfg.OversizedBytes) {
-			c.add(n.File, "structure.oversized", "info", fmt.Sprintf("%d bytes: one note should hold one fact; split it or distil the durable part", n.Bytes), nil, nil)
+			c.add(
+				n.File,
+				"structure.oversized",
+				"info",
+				fmt.Sprintf("%d bytes: one note should hold one fact; split it or distill the durable part", n.Bytes),
+				nil,
+				nil,
+			)
 		}
 		if _, ok := depth[n.File]; root != nil && !ok {
-			c.add(n.File, "structure.orphan", "warn", "not reachable from MEMORY.md through any index or link: only a search will find it", nil, nil)
+			c.add(
+				n.File,
+				"structure.orphan",
+				"warn",
+				"not reachable from MEMORY.md through any index or link: only a search will find it",
+				nil,
+				nil,
+			)
 		}
 	}
 	for _, name := range nameOrder {
@@ -1046,13 +1235,22 @@ func (c *checker) checkStructure(resolve Resolver, real []*Note, root *Note) map
 					related = append(related, g.File)
 				}
 			}
-			c.add(n.File, "structure.name-collision", "warn", fmt.Sprintf(`name "%s" is shared by %d notes`, name, len(group)), related, nil)
+			c.add(
+				n.File,
+				"structure.name-collision",
+				"warn",
+				fmt.Sprintf(`name %q is shared by %d notes`, name, len(group)),
+				related,
+				nil,
+			)
 		}
 	}
 	return depth
 }
 
-var reSaysOpen = mustRei(`\b(?:(?:PR|pull request|#\d+|stack|branch)\b[^.\n]{0,40}\b(?:is|are|still|remains?|left)\s+(?:open|in draft|a draft|in review|unmerged)|(?:open|draft) PRs?\b|awaiting review|in review|needs review|not (?:yet )?merged|unmerged)\b`)
+var reSaysOpen = mustRei(
+	`\b(?:(?:PR|pull request|#\d+|stack|branch)\b[^.\n]{0,40}\b(?:is|are|still|remains?|left)\s+(?:open|in draft|a draft|in review|unmerged)|(?:open|draft) PRs?\b|awaiting review|in review|needs review|not (?:yet )?merged|unmerged)\b`,
+)
 
 func firstN(xs []string, n int) []string {
 	if len(xs) > n {
@@ -1070,11 +1268,25 @@ func (c *checker) checkStaleness(real []*Note) {
 		today := IsoDay(in.Now)
 		switch {
 		case n.ReviewAfter != "" && cut(n.ReviewAfter, 10) < today:
-			c.add(n.File, "stale.review-after", "warn", fmt.Sprintf("review_after %s has passed: check whether that work is done", cut(n.ReviewAfter, 10)), nil, map[string]any{"reviewAfter": n.ReviewAfter})
+			c.add(
+				n.File,
+				"stale.review-after",
+				"warn",
+				fmt.Sprintf("review_after %s has passed: check whether that work is done", cut(n.ReviewAfter, 10)),
+				nil,
+				map[string]any{"reviewAfter": n.ReviewAfter},
+			)
 		case n.ReviewAfter != "":
 			// A date still ahead says the work is in flight: its age is not held against it.
 		case age > limit:
-			c.add(n.File, "stale.age", "warn", fmt.Sprintf("%s note untouched for %d days (review after %d)", orDefault(n.Type, "untyped"), age, limit), nil, map[string]any{"age": age, "limit": limit})
+			c.add(
+				n.File,
+				"stale.age",
+				"warn",
+				fmt.Sprintf("%s note untouched for %d days (review after %d)", orDefault(n.Type, "untyped"), age, limit),
+				nil,
+				map[string]any{"age": age, "limit": limit},
+			)
 		}
 
 		paths := ClassifyPaths(n.Refs.Paths, in.Repo, n.Body)
@@ -1098,17 +1310,54 @@ func (c *checker) checkStaleness(real []*Note) {
 			if lost >= 2 || (lost > 0 && len(m) == paths.Checked) {
 				sev = "high"
 			}
-			c.add(n.File, "stale.missing-path", sev, fmt.Sprintf("%d of %d referenced path(s) were in the repo once and are gone now: %s", len(m), paths.Checked, strings.Join(named, ", ")), nil, map[string]any{"missing": m, "checked": paths.Checked, "movedTo": paths.MovedTo})
+			c.add(
+				n.File,
+				"stale.missing-path",
+				sev,
+				fmt.Sprintf(
+					"%d of %d referenced path(s) were in the repo once and are gone now: %s",
+					len(m),
+					paths.Checked,
+					strings.Join(named, ", "),
+				),
+				nil,
+				map[string]any{"missing": m, "checked": paths.Checked, "movedTo": paths.MovedTo},
+			)
 		}
 		if g := paths.GoneWorktrees; len(g) > 0 {
-			c.add(n.File, "stale.worktree-gone", "warn", fmt.Sprintf("%d worktree(s) it points at have been removed, so that work is over: %s", len(g), strings.Join(firstN(g, 3), ", ")), nil, map[string]any{"gone": g})
+			c.add(
+				n.File,
+				"stale.worktree-gone",
+				"warn",
+				fmt.Sprintf(
+					"%d worktree(s) it points at have been removed, so that work is over: %s",
+					len(g),
+					strings.Join(firstN(g, 3), ", "),
+				),
+				nil,
+				map[string]any{"gone": g},
+			)
 		}
 		if l := paths.MissingLocal; len(l) > 0 {
-			c.add(n.File, "stale.missing-evidence", "info", fmt.Sprintf("%d local file(s) cited as evidence are gone: %s", len(l), strings.Join(firstN(l, 3), ", ")), nil, map[string]any{"missing": l})
+			c.add(
+				n.File,
+				"stale.missing-evidence",
+				"info",
+				fmt.Sprintf("%d local file(s) cited as evidence are gone: %s", len(l), strings.Join(firstN(l, 3), ", ")),
+				nil,
+				map[string]any{"missing": l},
+			)
 		}
 
 		if v := reVolatile.FindString(n.Body); v != "" && age > 30 {
-			c.add(n.File, "stale.volatile-language", "warn", fmt.Sprintf(`says "%s" and has not been touched for %d days`, v, age), nil, map[string]any{"phrase": v, "age": age})
+			c.add(
+				n.File,
+				"stale.volatile-language",
+				"warn",
+				fmt.Sprintf(`says %q and has not been touched for %d days`, v, age),
+				nil,
+				map[string]any{"phrase": v, "age": age},
+			)
 		}
 
 		c.checkPRs(n)
@@ -1121,7 +1370,10 @@ func (c *checker) checkStaleness(real []*Note) {
 					if i >= 3 {
 						break
 					}
-					parts = append(parts, fmt.Sprintf(`says "%s" of %s, which the tracker reports as "%s"`, cl.Phrase, cl.Ticket, cl.State))
+					parts = append(
+						parts,
+						fmt.Sprintf(`says %q of %s, which the tracker reports as %q`, cl.Phrase, cl.Ticket, cl.State),
+					)
 				}
 				c.add(n.File, "stale.ticket-state", "warn", strings.Join(parts, "; "), nil, map[string]any{"claims": claims})
 			}
@@ -1132,7 +1384,8 @@ func (c *checker) checkStaleness(real []*Note) {
 			for _, q := range QuotedOptions(n.Body, sortedKeys(in.ToolOptions)) {
 				listed := in.ToolOptions[q.Tool]
 				// `--no-x` is the usual negation of a listed `--x`; `--help` and `--version` are everywhere.
-				if !listed[q.Option] && !listed["--"+strings.TrimPrefix(q.Option, "--no-")] && q.Option != "--help" && q.Option != "--version" {
+				if !listed[q.Option] && !listed["--"+strings.TrimPrefix(q.Option, "--no-")] && q.Option != "--help" &&
+					q.Option != "--version" {
 					unlisted = append(unlisted, q)
 				}
 			}
@@ -1142,14 +1395,28 @@ func (c *checker) checkStaleness(real []*Note) {
 					if i >= 4 {
 						break
 					}
-					parts = append(parts, fmt.Sprintf("`%s` for %s", u.Option, u.Tool))
+					parts = append(parts, fmt.Sprintf("%#q for %s", u.Option, u.Tool))
 				}
-				c.add(n.File, "stale.tool-option", "warn", fmt.Sprintf("quotes %s, which the tool's help does not list", strings.Join(parts, ", ")), nil, map[string]any{"unlisted": unlisted})
+				c.add(
+					n.File,
+					"stale.tool-option",
+					"warn",
+					fmt.Sprintf("quotes %s, which the tool's help does not list", strings.Join(parts, ", ")),
+					nil,
+					map[string]any{"unlisted": unlisted},
+				)
 			}
 		}
 
 		if m := reChangedBelief.FindString(n.Body); m != "" {
-			c.add(n.File, "contradiction.self-correction", "info", fmt.Sprintf(`records a changed belief ("%s"): check that no other note still holds the old one`, m), nil, nil)
+			c.add(
+				n.File,
+				"contradiction.self-correction",
+				"info",
+				fmt.Sprintf(`records a changed belief (%q): check that no other note still holds the old one`, m),
+				nil,
+				nil,
+			)
 		}
 	}
 }
@@ -1171,10 +1438,27 @@ func (c *checker) checkPRs(n *Note) {
 		}
 	}
 	if len(known) > 0 && open == 0 && n.Type == TypeProject {
-		c.add(n.File, "stale.work-landed", "warn", fmt.Sprintf("all %d referenced PR(s) are merged or closed: what is left to remember from this project note?", len(known)), nil, map[string]any{"prs": known})
+		c.add(
+			n.File,
+			"stale.work-landed",
+			"warn",
+			fmt.Sprintf(
+				"all %d referenced PR(s) are merged or closed: what is left to remember from this project note?",
+				len(known),
+			),
+			nil,
+			map[string]any{"prs": known},
+		)
 	}
 	if reSaysOpen.Test(n.Body) && len(known) > 0 && open == 0 {
-		c.add(n.File, "stale.pr-state", "warn", "text speaks of open or in-review work, but every referenced PR is merged or closed", nil, nil)
+		c.add(
+			n.File,
+			"stale.pr-state",
+			"warn",
+			"text speaks of open or in-review work, but every referenced PR is merged or closed",
+			nil,
+			nil,
+		)
 	}
 }
 
@@ -1190,7 +1474,16 @@ func (c *checker) checkCode(n *Note) {
 			if len(m.Now) > 3 {
 				more = fmt.Sprintf(" and %d more", len(m.Now)-3)
 			}
-			list = append(list, fmt.Sprintf("`%s` is no longer in %s and now occurs in %s%s", m.Symbol, m.Path, strings.Join(firstN(m.Now, 3), ", "), more))
+			list = append(
+				list,
+				fmt.Sprintf(
+					"%#q is no longer in %s and now occurs in %s%s",
+					m.Symbol,
+					m.Path,
+					strings.Join(firstN(m.Now, 3), ", "),
+					more,
+				),
+			)
 		}
 		tail := ""
 		if len(code.Moved) > 3 {
@@ -1205,7 +1498,7 @@ func (c *checker) checkCode(n *Note) {
 	if len(code.Gone) > 0 || len(code.PastEnd) > 0 {
 		var list []string
 		for _, g := range code.Gone {
-			list = append(list, fmt.Sprintf("`%s` is no longer in %s, nor anywhere else in the code", g.Symbol, g.Path))
+			list = append(list, fmt.Sprintf("%#q is no longer in %s, nor anywhere else in the code", g.Symbol, g.Path))
 		}
 		for _, p := range code.PastEnd {
 			list = append(list, fmt.Sprintf("cites line %d of %s, which now has %d lines", p.Line, p.Path, p.Lines))
@@ -1214,7 +1507,14 @@ func (c *checker) checkCode(n *Note) {
 		if len(list) > 3 {
 			tail = fmt.Sprintf("; and %d more", len(list)-3)
 		}
-		c.add(n.File, "stale.symbol-gone", "warn", strings.Join(firstN(list, 3), "; ")+tail, nil, map[string]any{"gone": code.Gone, "pastEnd": code.PastEnd})
+		c.add(
+			n.File,
+			"stale.symbol-gone",
+			"warn",
+			strings.Join(firstN(list, 3), "; ")+tail,
+			nil,
+			map[string]any{"gone": code.Gone, "pastEnd": code.PastEnd},
+		)
 	}
 }
 
@@ -1258,8 +1558,8 @@ func (c *checker) checkSimilarity(resolve Resolver, real []*Note) {
 		detail := func(other *Note) string {
 			return fmt.Sprintf("%d%% similar to %s: merge, or state how they differ", int(jsRound(score*100)), other.File)
 		}
-		c.add(x.File, "duplicate.near", "warn", detail(y), []string{y.File}, map[string]any{"score": score})
-		c.add(y.File, "duplicate.near", "warn", detail(x), []string{x.File}, map[string]any{"score": score})
+		c.add(x.File, "duplicate.near", "warn", detail(y), []string{y.File}, map[string]any{detailScore: score})
+		c.add(y.File, "duplicate.near", "warn", detail(x), []string{x.File}, map[string]any{detailScore: score})
 	}
 
 	// Two notes are about the same subject when they name the same rare things (a pull request, a
@@ -1378,11 +1678,31 @@ func (c *checker) checkSimilarity(resolve Resolver, real []*Note) {
 			wording = fmt.Sprintf("; %d%% similar wording", int(jsRound(cand.cos*100)))
 		}
 		what := func(other string) string {
-			return fmt.Sprintf("same subject as %s (%s%s), %d days apart, neither cites the other", other, strings.Join(firstN(cand.common, 4), ", "), wording, cand.gap)
+			return fmt.Sprintf(
+				"same subject as %s (%s%s), %d days apart, neither cites the other",
+				other,
+				strings.Join(firstN(cand.common, 4), ", "),
+				wording,
+				cand.gap,
+			)
 		}
 		data := map[string]any{"shared": cand.common, "rank": roundTo(cand.rank, 2), "cosine": roundTo(cand.cos, 2)}
-		c.add(newer.File, "contradiction.candidate", sev, what(older.File)+": read both; if they disagree, fix the older or flag both", []string{older.File}, data)
-		c.add(older.File, "contradiction.candidate", sev, what(newer.File)+": the newer note may supersede this one", []string{newer.File}, data)
+		c.add(
+			newer.File,
+			"contradiction.candidate",
+			sev,
+			what(older.File)+": read both; if they disagree, fix the older or flag both",
+			[]string{older.File},
+			data,
+		)
+		c.add(
+			older.File,
+			"contradiction.candidate",
+			sev,
+			what(newer.File)+": the newer note may supersede this one",
+			[]string{newer.File},
+			data,
+		)
 	}
 }
 
@@ -1407,7 +1727,11 @@ func (c *checker) checkWikiLinks(resolve Resolver) {
 		if len(missing) == 0 {
 			continue
 		}
-		sev, detail := "info", fmt.Sprintf("%d [[link(s)]] to notes that do not exist: %s", len(missing), strings.Join(firstN(missing, 5), ", "))
+		sev, detail := "info", fmt.Sprintf(
+			"%d [[link(s)]] to notes that do not exist: %s",
+			len(missing),
+			strings.Join(firstN(missing, 5), ", "),
+		)
 		if len(near) > 0 {
 			sev = "warn"
 			detail += "; likely renamed: " + strings.Join(firstN(near, 3), ", ")
@@ -1460,9 +1784,18 @@ func (c *checker) checkIndexLines(resolve Resolver) {
 				if t == nil || t.File == idx.File {
 					continue
 				}
-				c.add(t.File, "structure.index-state-claim", "warn",
-					fmt.Sprintf(`its line in %s says "%s": a status that rots; reword the line to what lasts and keep the number as a lookup key`, idx.File, word),
-					[]string{idx.File}, map[string]any{"index": idx.File, "line": strings.TrimSpace(line)})
+				c.add(
+					t.File,
+					"structure.index-state-claim",
+					"warn",
+					fmt.Sprintf(
+						`its line in %s says %q: a status that rots; reword the line to what lasts and keep the number as a lookup key`,
+						idx.File,
+						word,
+					),
+					[]string{idx.File},
+					map[string]any{"index": idx.File, "line": strings.TrimSpace(line)},
+				)
 			}
 		}
 	}

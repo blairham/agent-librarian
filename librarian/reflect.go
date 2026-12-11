@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Blair Hamilton
+// SPDX-License-Identifier: Apache-2.0
+
 package librarian
 
 // The reflection pass: the half of memory upkeep that adds. Code gathers what sessions left unsaved and
@@ -56,7 +59,17 @@ type Candidate struct {
 const InvestigationMinCalls = 40
 
 var (
-	lookKeys   = []string{"tool:Read", "tool:Grep", "tool:Glob", "tool:Bash", "tool:LSP", "tool:WebFetch", "tool:WebSearch", "tool:Agent", "tool:Task"}
+	lookKeys = []string{
+		"tool:Read",
+		"tool:Grep",
+		"tool:Glob",
+		"tool:Bash",
+		"tool:LSP",
+		"tool:WebFetch",
+		"tool:WebSearch",
+		"tool:Agent",
+		"tool:Task",
+	}
 	changeKeys = []string{"tool:Edit", "tool:Write", "tool:MultiEdit", "tool:NotebookEdit"}
 )
 
@@ -187,7 +200,17 @@ func ReflectCandidates(cfg Config, opts ReflectOptions) ([]Candidate, error) {
 		if !ok {
 			continue
 		}
-		c := Candidate{ID: candidateID(l.Session, l.TS, l.Kind), Kind: l.Kind, Session: l.Session, Project: s.project, Cwd: l.Project, TS: l.TS, Text: l.Text, Title: s.digest.Title, Context: around(l.Session, l.TS, 2, 2)}
+		c := Candidate{
+			ID:      candidateID(l.Session, l.TS, l.Kind),
+			Kind:    l.Kind,
+			Session: l.Session,
+			Project: s.project,
+			Cwd:     l.Project,
+			TS:      l.TS,
+			Text:    l.Text,
+			Title:   s.digest.Title,
+			Context: around(l.Session, l.TS, 2, 2),
+		}
 		if s.present {
 			c.Transcript = s.path
 		}
@@ -220,7 +243,18 @@ func ReflectCandidates(cfg Config, opts ReflectOptions) ([]Candidate, error) {
 		if text == "" {
 			text = "(no prompt on record)"
 		}
-		c := Candidate{ID: candidateID(session, s.digest.LastTS, "investigation"), Kind: "investigation", Session: session, Project: s.project, Cwd: s.digest.Cwd, TS: s.digest.LastTS, Text: text, Title: s.digest.Title, Context: ctx, Calls: &Calls{looked, changed}}
+		c := Candidate{
+			ID:      candidateID(session, s.digest.LastTS, "investigation"),
+			Kind:    "investigation",
+			Session: session,
+			Project: s.project,
+			Cwd:     s.digest.Cwd,
+			TS:      s.digest.LastTS,
+			Text:    text,
+			Title:   s.digest.Title,
+			Context: ctx,
+			Calls:   &Calls{looked, changed},
+		}
 		if s.present {
 			c.Transcript = s.path
 		}
@@ -368,10 +402,23 @@ func readProposal(path string) *Proposal {
 		}
 	}
 	return &Proposal{
-		ID: x["id"], Candidate: x["candidate"], Project: x["project"], File: x["file"],
-		Name: fm.Str("name"), Description: fm.Str("description"), Type: typ, Body: strings.TrimSpace(fm.Body),
-		Session: meta["originSessionId"], SourcePrompt: x["sourcePrompt"], PromptAt: x["promptAt"], ProposedAt: x["proposedAt"],
-		By: x["by"], Verdict: x["verdict"], Updates: x["updates"], Related: related, Path: path,
+		ID:           x["id"],
+		Candidate:    x["candidate"],
+		Project:      x["project"],
+		File:         x["file"],
+		Name:         fm.Str("name"),
+		Description:  fm.Str("description"),
+		Type:         typ,
+		Body:         strings.TrimSpace(fm.Body),
+		Session:      meta["originSessionId"],
+		SourcePrompt: x["sourcePrompt"],
+		PromptAt:     x["promptAt"],
+		ProposedAt:   x["proposedAt"],
+		By:           x["by"],
+		Verdict:      x["verdict"],
+		Updates:      x["updates"],
+		Related:      related,
+		Path:         path,
 	}
 }
 
@@ -435,7 +482,7 @@ func Propose(cfg Config, input ProposalInput, now time.Time) (Proposal, error) {
 	if file == "" {
 		file = input.Type + "_" + strings.ReplaceAll(Slug(name), "-", "_") + ".md"
 	}
-	if !reNoteFile.Test(file) || file == "MEMORY.md" || reIndexName.Test(file) {
+	if !reNoteFile.Test(file) || file == IndexFile || reIndexName.Test(file) {
 		return Proposal{}, fmt.Errorf("not a usable note file name: %s", file)
 	}
 	check, err := CheckDraft(cfg, name+" "+description+"\n"+input.Body, DraftOptions{Project: c.Project, Now: now})
@@ -443,9 +490,21 @@ func Propose(cfg Config, input ProposalInput, now time.Time) (Proposal, error) {
 		return Proposal{}, err
 	}
 	p := Proposal{
-		ID: Sha(c.ID + "|" + file), Candidate: c.ID, Project: c.Project, File: file, Name: name, Description: description,
-		Type: input.Type, Body: strings.TrimSpace(input.Body), Session: c.Session, SourcePrompt: cut(oneLine(c.Text), 300),
-		PromptAt: c.TS, ProposedAt: ISO(now), By: orDefault(oneLine(input.By), "reader"), Verdict: check.Verdict, Related: check.Existing,
+		ID:           Sha(c.ID + "|" + file),
+		Candidate:    c.ID,
+		Project:      c.Project,
+		File:         file,
+		Name:         name,
+		Description:  description,
+		Type:         input.Type,
+		Body:         strings.TrimSpace(input.Body),
+		Session:      c.Session,
+		SourcePrompt: cut(oneLine(c.Text), 300),
+		PromptAt:     c.TS,
+		ProposedAt:   ISO(now),
+		By:           orDefault(oneLine(input.By), "reader"),
+		Verdict:      check.Verdict,
+		Related:      check.Existing,
 	}
 	if check.Verdict == "update-existing" && len(check.Existing) > 0 {
 		p.Updates = check.Existing[0]
@@ -528,9 +587,13 @@ func AcceptProposal(cfg Config, ref string, opts AcceptOptions) (Accepted, error
 		return Accepted{}, fmt.Errorf("no such note: %s in %s", into, p.Project)
 	}
 	if into == "" && exists(target) {
-		return Accepted{}, fmt.Errorf("%s exists in memory already; accept with --into %s to add to it, or reject the proposal", p.File, p.File)
+		return Accepted{}, fmt.Errorf(
+			"%s exists in memory already; accept with --into %s to add to it, or reject the proposal",
+			p.File,
+			p.File,
+		)
 	}
-	from := fmt.Sprintf(`From session %s, %s: "%s"`, p.Session, cut(p.PromptAt, 10), cut(p.SourcePrompt, 200))
+	from := fmt.Sprintf(`From session %s, %s: %q`, p.Session, cut(p.PromptAt, 10), cut(p.SourcePrompt, 200))
 	backup := ""
 	if exists(dir) {
 		if backup, err = BackupMemory(cfg, p.Project, now); err != nil {
@@ -547,17 +610,31 @@ func AcceptProposal(cfg Config, ref string, opts AcceptOptions) (Accepted, error
 		if err != nil {
 			return Accepted{}, err
 		}
-		text := fmt.Sprintf("%s\n\n## Added %s\n\n> %s\n\n%s\n", strings.TrimRight(current, " \t\r\n"), IsoDay(now), from, p.Body)
+		text := fmt.Sprintf(
+			"%s\n\n## Added %s\n\n> %s\n\n%s\n",
+			strings.TrimRight(current, " \t\r\n"),
+			IsoDay(now),
+			from,
+			p.Body,
+		)
 		if err := os.WriteFile(target, []byte(text), 0o600); err != nil {
 			return Accepted{}, err
 		}
 	} else {
-		text := fmt.Sprintf("---\nname: %s\ndescription: %s\nmetadata:\n  type: %s\n  originSessionId: %s\n---\n\n%s\n\n> %s\n", yamlStr(p.Name), yamlStr(p.Description), p.Type, yamlStr(p.Session), p.Body, from)
+		text := fmt.Sprintf(
+			"---\nname: %s\ndescription: %s\nmetadata:\n  type: %s\n  originSessionId: %s\n---\n\n%s\n\n> %s\n",
+			yamlStr(p.Name),
+			yamlStr(p.Description),
+			p.Type,
+			yamlStr(p.Session),
+			p.Body,
+			from,
+		)
 		if err := os.WriteFile(target, []byte(text), 0o600); err != nil {
 			return Accepted{}, err
 		}
 		indexLine = fmt.Sprintf("- [%s](%s) — %s", p.Name, p.File, p.Description)
-		index := filepath.Join(dir, "MEMORY.md")
+		index := filepath.Join(dir, IndexFile)
 		current, _ := readText(index)
 		sep := ""
 		if current != "" && !strings.HasSuffix(current, "\n") {
@@ -575,13 +652,31 @@ func AcceptProposal(cfg Config, ref string, opts AcceptOptions) (Accepted, error
 	if into == "" {
 		wrote = p.File
 	}
-	detail := map[string]any{"proposal": p.ID, "candidate": p.Candidate, "session": p.Session, "promptAt": p.PromptAt, "sourcePrompt": p.SourcePrompt, "by": p.By, "keptAt": keptAt}
+	detail := map[string]any{
+		"proposal":     p.ID,
+		"candidate":    p.Candidate,
+		"session":      p.Session,
+		"promptAt":     p.PromptAt,
+		"sourcePrompt": p.SourcePrompt,
+		"by":           p.By,
+		"keptAt":       keptAt,
+	}
 	for k, v := range map[string]string{"wrote": wrote, "updated": into, "indexLine": indexLine, "backup": backup} {
 		if v != "" {
 			detail[k] = v
 		}
 	}
-	err = AppendLedger(cfg, LedgerEvent{Event: "accept", ID: Sha(p.ID + "|" + ISO(now)), TS: ISO(now), Project: p.Project, File: orDefault(into, p.File), Detail: detail})
+	err = AppendLedger(
+		cfg,
+		LedgerEvent{
+			Event:   "accept",
+			ID:      Sha(p.ID + "|" + ISO(now)),
+			TS:      ISO(now),
+			Project: p.Project,
+			File:    orDefault(into, p.File),
+			Detail:  detail,
+		},
+	)
 	return Accepted{Proposal: p, Wrote: wrote, Updated: into, IndexLine: indexLine, Backup: backup, KeptAt: keptAt}, err
 }
 
@@ -615,7 +710,10 @@ func RejectProposal(cfg Config, ref, reason, by string, now time.Time) (Rejected
 			return Rejected{}, err
 		}
 		if c == nil {
-			return Rejected{}, fmt.Errorf(`no proposal or candidate matches "%s"; `+"`librarian proposals` and `librarian reflect`"+` list them`, ref)
+			return Rejected{}, fmt.Errorf(
+				`no proposal or candidate matches "%s"; `+"`librarian proposals` and `librarian reflect`"+` list them`,
+				ref,
+			)
 		}
 	}
 	out := Rejected{}
@@ -634,6 +732,16 @@ func RejectProposal(cfg Config, ref, reason, by string, now time.Time) (Rejected
 		project = c.Project
 		detail["candidate"], detail["session"], detail["sourcePrompt"] = c.ID, c.Session, cut(oneLine(c.Text), 300)
 	}
-	err = AppendLedger(cfg, LedgerEvent{Event: "reject", ID: Sha(out.Candidate + "|" + ISO(now)), TS: ISO(now), Project: project, File: out.File, Detail: detail})
+	err = AppendLedger(
+		cfg,
+		LedgerEvent{
+			Event:   "reject",
+			ID:      Sha(out.Candidate + "|" + ISO(now)),
+			TS:      ISO(now),
+			Project: project,
+			File:    out.File,
+			Detail:  detail,
+		},
+	)
 	return out, err
 }

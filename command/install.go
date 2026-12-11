@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Blair Hamilton
+// SPDX-License-Identifier: Apache-2.0
+
 package command
 
 import (
@@ -70,7 +73,7 @@ func (c *InstallCommand) say(markText, text string) {
 		m = styles.good.Render(m)
 	case "STOP":
 		m = styles.bad.Render(m)
-	case "would", "skip", "note", "kept":
+	case "would", "skip", nounNote, "kept":
 		m = styles.muted.Render(m)
 	}
 	c.out("%s %s", m, text)
@@ -94,9 +97,21 @@ func (c *InstallCommand) install(cfg librarian.Config, opts InstallOptions) erro
 	}
 	config := librarian.ConfigPath()
 	if opts.Uninstall {
-		c.say("kept", librarian.Tildify(config)+" and "+librarian.Tildify(cfg.DataDir)+" hold your settings and data; delete them yourself if you mean to")
-		c.say("note", "if you added the write-time hook or the schedule, remove them yourself: the hook entries that run 'librarian hook' in "+
-			librarian.Tildify(filepath.Join(cfg.ClaudeHome, "settings.json"))+", and the entry from 'librarian schedule'")
+		c.say(
+			"kept",
+			librarian.Tildify(
+				config,
+			)+" and "+librarian.Tildify(
+				cfg.DataDir,
+			)+" hold your settings and data; delete them yourself if you mean to",
+		)
+		c.say(
+			nounNote,
+			"if you added the write-time hook or the schedule, remove them yourself: the hook entries that run 'librarian hook' in "+
+				librarian.Tildify(
+					filepath.Join(cfg.ClaudeHome, "settings.json"),
+				)+", and the entry from 'librarian schedule'",
+		)
 		return nil
 	}
 	if _, err := os.Stat(config); err == nil {
@@ -105,7 +120,9 @@ func (c *InstallCommand) install(cfg librarian.Config, opts InstallOptions) erro
 		if err := os.MkdirAll(filepath.Dir(config), 0o750); err != nil {
 			return err
 		}
-		empty := librarian.MarshalIndent(map[string]any{"projects": map[string]any{}, "scriptDirs": []any{}, "intents": []any{}})
+		empty := librarian.MarshalIndent(
+			map[string]any{"projects": map[string]any{}, "scriptDirs": []any{}, "intents": []any{}},
+		)
 		return os.WriteFile(config, []byte(empty+"\n"), 0o600)
 	}); err != nil {
 		return err
@@ -167,7 +184,7 @@ func (c *InstallCommand) installAsset(cfg librarian.Config, opts InstallOptions,
 func (c *InstallCommand) printNext(cfg librarian.Config) {
 	rt := librarian.StableRuntime("", "")
 	if _, err := exec.LookPath("librarian"); err != nil {
-		c.say("note", "'librarian' is not on your PATH; the entries below use the full path to this binary")
+		c.say(nounNote, "'librarian' is not on your PATH; the entries below use the full path to this binary")
 	}
 	var hook []string
 	for _, l := range strings.Split(librarian.MarshalIndent(librarian.HookConfig(cfg, rt.Path)), "\n") {
@@ -178,17 +195,25 @@ func (c *InstallCommand) printNext(cfg librarian.Config) {
 	c.out("  librarian doctor            check the setup")
 	c.out("  librarian scan -gh          build the index (-gh looks up pull-request states; leave it out to stay offline)")
 	c.out("  librarian audit             write the first report")
-	c.out("  /librarian-pass [project]   in a Claude session: read the reading list, rule on each note, stop before any change")
+	c.out(
+		"  /librarian-pass [project]   in a Claude session: read the reading list, rule on each note, stop before any change",
+	)
 	c.out("\n%s For harnesses that cannot run shell commands, this registers the read-only MCP server for", h("Optional:"))
 	c.out("your user. It is printed and not run, because it changes your harness configuration:")
 	c.out("  claude mcp add --scope user librarian -- %s mcp", rt.Path)
 	c.out("\n%s Check every memory note against the notes on file at the moment a session writes it. The", h("Optional:"))
 	c.out("hook only advises, never blocks a write, and starts only for files in a memory folder. Merge this")
-	c.out("into the \"hooks\" object of %s (printed, not written):", librarian.Tildify(filepath.Join(cfg.ClaudeHome, "settings.json")))
+	c.out(
+		"into the \"hooks\" object of %s (printed, not written):",
+		librarian.Tildify(filepath.Join(cfg.ClaudeHome, "settings.json")),
+	)
 	c.out("%s", strings.Join(hook, "\n"))
 	if rt.Pinned {
 		c.out("%s", styles.warn.Render(librarian.RuntimePinned))
 	}
-	c.out("\n%s Let the machine scan every day, so session evidence is digested before the harness deletes it:", h("Optional:"))
+	c.out(
+		"\n%s Let the machine scan every day, so session evidence is digested before the harness deletes it:",
+		h("Optional:"),
+	)
 	c.out("  librarian schedule")
 }

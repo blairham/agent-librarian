@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Blair Hamilton
+// SPDX-License-Identifier: Apache-2.0
+
 package command
 
 import (
@@ -67,7 +70,10 @@ func (c *ToolListCommand) Run(args []string) int {
 	if err != nil {
 		return c.fail(err)
 	}
-	list, err := librarian.Tools(cfg, librarian.ToolFilter{Query: query, Intent: opts.Intent, Kind: opts.Kind, Status: opts.Status, K: k})
+	list, err := librarian.Tools(
+		cfg,
+		librarian.ToolFilter{Query: query, Intent: opts.Intent, Kind: opts.Kind, Status: opts.Status, K: k},
+	)
 	if err != nil {
 		return c.fail(err)
 	}
@@ -88,9 +94,21 @@ func (c *ToolListCommand) Run(args []string) int {
 		if len(e.Status) > 0 {
 			status = styles.warn.Render(status)
 		}
-		c.out("  %s %s %s %s %s", styles.bold.Render(pad(e.Name, 34)), pad(e.Kind, 11), pad(fmt.Sprintf("%d calls", e.Usage.Calls), 12), status, styles.muted.Render(last))
+		c.out(
+			"  %s %s %s %s %s",
+			styles.bold.Render(pad(e.Name, 34)),
+			pad(e.Kind, 11),
+			pad(fmt.Sprintf("%d calls", e.Usage.Calls), 12),
+			status,
+			styles.muted.Render(last),
+		)
 		if query != "" {
-			c.out("      %s\n      %s %s", cut(oneLine(e.Description), 150), styles.muted.Render("call:"), orDefault(e.Invoke, "?"))
+			c.out(
+				"      %s\n      %s %s",
+				cut(oneLine(e.Description), 150),
+				styles.muted.Render("call:"),
+				orDefault(e.Invoke, "?"),
+			)
 		}
 	}
 	return 0

@@ -1,6 +1,10 @@
+// SPDX-FileCopyrightText: 2026 Blair Hamilton
+// SPDX-License-Identifier: Apache-2.0
+
 package librarian
 
 import (
+	"context"
 	"database/sql"
 	"encoding/json"
 	"fmt"
@@ -79,11 +83,11 @@ func OpenStore(cfg Config, readonly bool) (*Store, error) {
 	// One connection: SQLite serialises writers, and a transaction must see its own writes.
 	db.SetMaxOpenConns(1)
 	if !readonly {
-		if _, err := db.Exec("PRAGMA journal_mode = WAL"); err != nil {
+		if _, err := db.ExecContext(context.Background(), "PRAGMA journal_mode = WAL"); err != nil {
 			_ = db.Close()
 			return nil, err
 		}
-		if _, err := db.Exec(schema); err != nil {
+		if _, err := db.ExecContext(context.Background(), schema); err != nil {
 			_ = db.Close()
 			return nil, err
 		}
@@ -96,14 +100,19 @@ func OpenStore(cfg Config, readonly bool) (*Store, error) {
 
 // SetMeta stores a JSON value under a key.
 func (s *Store) SetMeta(key string, value any) error {
-	_, err := s.Exec("INSERT INTO meta(key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value", key, MarshalJS(value))
+	_, err := s.ExecContext(
+		context.Background(),
+		"INSERT INTO meta(key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+		key,
+		MarshalJS(value),
+	)
 	return err
 }
 
 // GetMeta reads a JSON value stored under a key into v. ok is false when there is none.
 func (s *Store) GetMeta(key string, v any) bool {
 	var raw string
-	if err := s.QueryRow("SELECT value FROM meta WHERE key = ?", key).Scan(&raw); err != nil {
+	if err := s.QueryRowContext(context.Background(), "SELECT value FROM meta WHERE key = ?", key).Scan(&raw); err != nil {
 		return false
 	}
 	return json.Unmarshal([]byte(raw), v) == nil
@@ -123,7 +132,10 @@ type DigestRow struct {
 
 // AllDigests reads every digest on record.
 func (s *Store) AllDigests() ([]DigestRow, error) {
-	rows, err := s.Query("SELECT path, project, session, agent, size, mtime, present, json FROM digests")
+	rows, err := s.QueryContext(
+		context.Background(),
+		"SELECT path, project, session, agent, size, mtime, present, json FROM digests",
+	)
 	if err != nil {
 		return nil, err
 	}
@@ -161,9 +173,9 @@ func FtsQuery(q string) string {
 	parts := make([]string, len(words))
 	for i, w := range words {
 		if i == len(words)-1 {
-			parts[i] = fmt.Sprintf(`"%s"*`, w)
+			parts[i] = fmt.Sprintf(`%q*`, w)
 		} else {
-			parts[i] = fmt.Sprintf(`"%s"`, w)
+			parts[i] = fmt.Sprintf(`%q`, w)
 		}
 	}
 	return strings.Join(parts, " ")
@@ -180,7 +192,7 @@ func FtsAny(q string) string {
 	}
 	parts := make([]string, len(words))
 	for i, w := range words {
-		parts[i] = fmt.Sprintf(`"%s"`, w)
+		parts[i] = fmt.Sprintf(`%q`, w)
 	}
 	return strings.Join(parts, " OR ")
 }
@@ -216,7 +228,7 @@ func scanMaps(rows *sql.Rows) ([]map[string]any, error) {
 }
 
 func (s *Store) queryMaps(q string, args ...any) ([]map[string]any, error) {
-	rows, err := s.Query(q, args...)
+	rows, err := s.QueryContext(context.Background(), q, args...)
 	if err != nil {
 		return nil, err
 	}

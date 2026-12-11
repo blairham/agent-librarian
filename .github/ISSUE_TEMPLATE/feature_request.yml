@@ -1,0 +1,30 @@
+name: Feature request
+description: Something librarian should do
+labels: [enhancement]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What would you like librarian to do?
+      description: The problem first, then the change you have in mind.
+    validations:
+      required: true
+  - type: dropdown
+    id: part
+    attributes:
+      label: Which part?
+      options:
+        - memory checks and the reading list
+        - note, decision or proposal commands
+        - the tool catalog
+        - session search or reflection
+        - the MCP server or the write-time hook
+        - another agent harness
+        - something else
+    validations:
+      required: true
+  - type: textarea
+    id: upstream
+    attributes:
+      label: Does upstream agent-librarian do this?
+      description: librarian keeps its data formats compatible with gesposito/agent-librarian; say if this would change them.

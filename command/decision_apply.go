@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Blair Hamilton
+// SPDX-License-Identifier: Apache-2.0
+
 package command
 
 import (
@@ -84,7 +87,9 @@ func (c *DecisionApplyCommand) Run(args []string) int {
 		}
 	}
 	if !opts.DryRun {
-		c.out("Undo any of these with 'librarian note restore <file>'. A rewritten note keeps its index line, and its description unless the ruling gave a new one: reword what no longer fits.")
+		c.out(
+			"Undo any of these with 'librarian note restore <file>'. A rewritten note keeps its index line, and its description unless the ruling gave a new one: reword what no longer fits.",
+		)
 	}
 	return 0
 }

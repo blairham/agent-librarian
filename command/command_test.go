@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Blair Hamilton
+// SPDX-License-Identifier: Apache-2.0
+
 package command
 
 import (
@@ -147,7 +150,7 @@ func TestCommandsAgainstFixture(t *testing.T) {
 
 	t.Run("top-level help groups the nouns", func(t *testing.T) {
 		r := run(t, "", "-help")
-		for _, want := range []string{"Common commands", "Other commands", "note", "decision", "proposal"} {
+		for _, want := range []string{"Common commands", "Other commands", nounNote, "decision", "proposal"} {
 			if !strings.Contains(r.out+r.err, want) {
 				t.Errorf("help lacks %q:\n%s", want, r.out+r.err)
 			}
@@ -155,15 +158,15 @@ func TestCommandsAgainstFixture(t *testing.T) {
 	})
 
 	t.Run("a bare noun prints its verbs", func(t *testing.T) {
-		r := run(t, "", "note")
+		r := run(t, "", nounNote)
 		if !strings.Contains(r.out+r.err, "note show") {
 			t.Errorf("note: want its subcommands listed, got %q", r.out+r.err)
 		}
 	})
 
 	t.Run("note show and its two old spellings agree", func(t *testing.T) {
-		show := run(t, "", "note", "show", "-json", "reference_cache_key.md")
-		bare := run(t, "", "note", "--json", "reference_cache_key.md")
+		show := run(t, "", nounNote, "show", "-json", "reference_cache_key.md")
+		bare := run(t, "", nounNote, "--json", "reference_cache_key.md")
 		if show.code != 0 || bare.code != 0 {
 			t.Fatalf("exit codes %d %d: %s %s", show.code, bare.code, show.err, bare.err)
 		}
@@ -177,14 +180,14 @@ func TestCommandsAgainstFixture(t *testing.T) {
 	})
 
 	t.Run("note search finds by content", func(t *testing.T) {
-		r := run(t, "", "note", "search", "importer", "bad", "rows")
+		r := run(t, "", nounNote, "search", "importer", "bad", "rows")
 		if r.code != 0 || !strings.Contains(r.out, "reference_importer") {
 			t.Errorf("note search: %d %q %q", r.code, r.out, r.err)
 		}
 	})
 
 	t.Run("piped output carries no colour", func(t *testing.T) {
-		r := run(t, "", "note", "list")
+		r := run(t, "", nounNote, "list")
 		if strings.Contains(r.out, "\x1b[") {
 			t.Errorf("escape codes in piped output: %q", r.out)
 		}
@@ -197,7 +200,18 @@ func TestCommandsAgainstFixture(t *testing.T) {
 		if r := run(t, "", "decision", "log", "reference_flaky_test.md", "refresh"); r.code == 0 {
 			t.Fatalf("a ruling without -reason must fail, got %q", r.out)
 		}
-		r := run(t, "", "decision", "log", "reference_flaky_test.md", "refresh", "-reason", "paths moved", "-stale", "src/gone.ts holds the suite")
+		r := run(
+			t,
+			"",
+			"decision",
+			"log",
+			"reference_flaky_test.md",
+			"refresh",
+			"-reason",
+			"paths moved",
+			"-stale",
+			"src/gone.ts holds the suite",
+		)
 		if r.code != 0 {
 			t.Fatalf("decision log: %s", r.err)
 		}
@@ -269,7 +283,14 @@ func TestInstallWritesOnlyItsOwnFiles(t *testing.T) {
 
 func TestBatchFromStdinAndScanByPartOfTheKey(t *testing.T) {
 	testfixture.Scanned(t)
-	if r := run(t, "", "scan", "-project=fixture-repo", "-json"); r.code != 0 || !strings.Contains(r.out, `"project": "-fixture-repo"`) {
+	if r := run(
+		t,
+		"",
+		"scan",
+		"-project=fixture-repo",
+		"-json",
+	); r.code != 0 ||
+		!strings.Contains(r.out, `"project": "-fixture-repo"`) {
 		t.Fatalf("scan by part of the key must scan that project: %d %s %s", r.code, r.out, r.err)
 	}
 	verdicts := `[{"file":"reference_bare.md","action":"keep","reason":"plain text, still true"}]`
@@ -309,7 +330,7 @@ func TestPluralNounTakesItsVerb(t *testing.T) {
 	if got := run(t, "", "tools"); got.out+got.err != run(t, "", "tool").out+run(t, "", "tool").err {
 		t.Errorf("a bare 'tools' prints the verbs of 'tool':\n%s%s", got.out, got.err)
 	}
-	if got := run(t, "", "notes", "list").out; got != run(t, "", "note", "list").out {
+	if got := run(t, "", "notes", "list").out; got != run(t, "", nounNote, "list").out {
 		t.Errorf("'notes list' should be 'note list'")
 	}
 }

@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Blair Hamilton
+// SPDX-License-Identifier: Apache-2.0
+
 // Package testfixture builds a made-up Claude home for tests. Nothing in it comes from a real memory.
 package testfixture
 
@@ -18,6 +21,19 @@ var Now = time.Date(2026, 12, 4, 12, 0, 0, 0, time.UTC)
 
 // Project is the fixture's one project key.
 const Project = "-fixture-repo"
+
+// The transcript records below share these keys and values with the harness's JSONL.
+const (
+	jUser      = "user"
+	jAssistant = "assistant"
+	jTimestamp = "timestamp"
+	jMessage   = "message"
+	jRole      = "role"
+	jContent   = "content"
+	jToolUse   = "tool_use"
+	jName      = "name"
+	jInput     = "input"
+)
 
 // Fixture is where the made-up home lives.
 type Fixture struct {
@@ -81,7 +97,7 @@ func Make(t testing.TB) *Fixture {
 	t.Setenv("AGENT_LIBRARIAN_DATA", f.DataDir)
 	t.Setenv("AGENT_LIBRARIAN_CLAUDE_HOME", f.ClaudeHome)
 
-	writeFile(t, filepath.Join(f.Repo, "src/here.ts"), "export const here = 1;\n")
+	writeFile(t, filepath.Join(f.Repo, "src", "here.ts"), "export const here = 1;\n")
 	writeFile(t, filepath.Join(f.Repo, "README.md"), "# fixture\n")
 	cfgJSON, _ := json.Marshal(map[string]any{
 		"projects": map[string]any{Project: map[string]any{"repo": f.Repo}},
@@ -90,20 +106,117 @@ func Make(t testing.TB) *Fixture {
 	writeFile(t, f.ConfigPath, string(cfgJSON))
 
 	m := f.Memory
-	writeFile(t, filepath.Join(m, "index_queue.md"), "# Queue notes\n\n- [retry limit](reference_retry_limit.md)\n- [retry limit, later](reference_retry_limit_v2.md)\n", 1)
-	writeFile(t, filepath.Join(m, "reference_cache_key.md"), fixtureNote("cache-key", "reference", "How the build cache key is derived", "Verified 2026-11-20. The cache key hashes `src/here.ts` and the lockfile. See #1200 and ACME-42.", "  originSessionId: sess-a\n  modified: 2026-11-20T10:00:00.000Z\n"), 14)
-	writeFile(t, filepath.Join(m, "reference_flaky_test.md"), fixtureNote("flaky-test", "reference", "The widget test fails when run alone", "The widget suite in `src/gone.ts` and `src/also-gone.ts` fails when run alone. Checked 2026-06-01.", ""), 186)
-	writeFile(t, filepath.Join(m, "project_launch.md"), fixtureNote("launch", "project", "Launch checklist for the widget release", "The rollout is in progress and #1300 is still open. Next step: flip the gate. Worktree at `.claude/worktrees/launch`.\n\nACME-77.", ""), 90)
-	writeFile(t, filepath.Join(m, "feedback_no_force_push.md"), fixtureNote("no-force-push", "feedback", "Never force push a shared branch", "Never force push a shared branch.\n\n**Why:** it dropped a colleague's commits on 2026-10-02.\n**How to apply:** use a new commit.", ""), 60)
-	writeFile(t, filepath.Join(m, "reference_retry_limit.md"), fixtureNote("retry-limit", "reference", "Queue retry limit", "The queue retries a job 3 times, set in ACME-90 by #1410 and #1411. Measured 2026-09-01.", ""), 94)
-	writeFile(t, filepath.Join(m, "reference_retry_limit_v2.md"), fixtureNote("retry-limit-later", "reference", "Queue retry limit after the incident", "The queue retries a job 5 times since #1410 and #1411 were reworked under ACME-90. The earlier note saying 3 is superseded. Measured 2026-11-25.", ""), 9)
-	writeFile(t, filepath.Join(m, "project_orphan.md"), fixtureNote("orphan", "project", "A note nothing links to", "Nothing links here. Decided on 2026-08-01 to skip the migration.", ""), 120)
+	writeFile(
+		t,
+		filepath.Join(m, "index_queue.md"),
+		"# Queue notes\n\n- [retry limit](reference_retry_limit.md)\n- [retry limit, later](reference_retry_limit_v2.md)\n",
+		1,
+	)
+	writeFile(
+		t,
+		filepath.Join(m, "reference_cache_key.md"),
+		fixtureNote(
+			"cache-key",
+			"reference",
+			"How the build cache key is derived",
+			"Verified 2026-11-20. The cache key hashes `src/here.ts` and the lockfile. See #1200 and ACME-42.",
+			"  originSessionId: sess-a\n  modified: 2026-11-20T10:00:00.000Z\n",
+		),
+		14,
+	)
+	writeFile(
+		t,
+		filepath.Join(m, "reference_flaky_test.md"),
+		fixtureNote(
+			"flaky-test",
+			"reference",
+			"The widget test fails when run alone",
+			"The widget suite in `src/gone.ts` and `src/also-gone.ts` fails when run alone. Checked 2026-06-01.",
+			"",
+		),
+		186,
+	)
+	writeFile(
+		t,
+		filepath.Join(m, "project_launch.md"),
+		fixtureNote(
+			"launch",
+			"project",
+			"Launch checklist for the widget release",
+			"The rollout is in progress and #1300 is still open. Next step: flip the gate. Worktree at `.claude/worktrees/launch`.\n\nACME-77.",
+			"",
+		),
+		90,
+	)
+	writeFile(
+		t,
+		filepath.Join(m, "feedback_no_force_push.md"),
+		fixtureNote(
+			"no-force-push",
+			"feedback",
+			"Never force push a shared branch",
+			"Never force push a shared branch.\n\n**Why:** it dropped a colleague's commits on 2026-10-02.\n**How to apply:** use a new commit.",
+			"",
+		),
+		60,
+	)
+	writeFile(
+		t,
+		filepath.Join(m, "reference_retry_limit.md"),
+		fixtureNote(
+			"retry-limit",
+			"reference",
+			"Queue retry limit",
+			"The queue retries a job 3 times, set in ACME-90 by #1410 and #1411. Measured 2026-09-01.",
+			"",
+		),
+		94,
+	)
+	writeFile(
+		t,
+		filepath.Join(m, "reference_retry_limit_v2.md"),
+		fixtureNote(
+			"retry-limit-later",
+			"reference",
+			"Queue retry limit after the incident",
+			"The queue retries a job 5 times since #1410 and #1411 were reworked under ACME-90. The earlier note saying 3 is superseded. Measured 2026-11-25.",
+			"",
+		),
+		9,
+	)
+	writeFile(
+		t,
+		filepath.Join(m, "project_orphan.md"),
+		fixtureNote(
+			"orphan",
+			"project",
+			"A note nothing links to",
+			"Nothing links here. Decided on 2026-08-01 to skip the migration.",
+			"",
+		),
+		120,
+	)
 	twin := "The importer reads the manifest, validates every row against the schema, writes rejected rows to the quarantine table, and retries the batch once before paging the owner about the importer failure."
-	writeFile(t, filepath.Join(m, "reference_importer_a.md"), fixtureNote("importer-a", "reference", "How the importer handles bad rows", twin+" Seen 2026-11-01.", ""), 30)
-	writeFile(t, filepath.Join(m, "reference_importer_b.md"), fixtureNote("importer-b", "reference", "Importer behaviour on bad rows", twin+" Seen 2026-11-02.", ""), 29)
+	writeFile(
+		t,
+		filepath.Join(m, "reference_importer_a.md"),
+		fixtureNote("importer-a", "reference", "How the importer handles bad rows", twin+" Seen 2026-11-01.", ""),
+		30,
+	)
+	writeFile(
+		t,
+		filepath.Join(m, "reference_importer_b.md"),
+		fixtureNote("importer-b", "reference", "Importer behavior on bad rows", twin+" Seen 2026-11-02.", ""),
+		29,
+	)
 	writeFile(t, filepath.Join(m, "reference_bare.md"), "No frontmatter here, and no claim that can be traced.\n", 20)
 	// Linked from the index so the fixture has no stray orphans beyond the intended one.
-	writeFile(t, filepath.Join(m, "index_misc.md"), "# Misc\n\n- [importer a](reference_importer_a.md)\n- [importer b](reference_importer_b.md)\n- [bare](reference_bare.md)\n", 1)
+	writeFile(
+		t,
+		filepath.Join(m, "index_misc.md"),
+		"# Misc\n\n- [importer a](reference_importer_a.md)\n- [importer b](reference_importer_b.md)\n- [bare](reference_bare.md)\n",
+		1,
+	)
 	writeFile(t, filepath.Join(m, "MEMORY.md"), strings.Join([]string{
 		"- Build: [cache key](reference_cache_key.md), [flaky test](reference_flaky_test.md), [old launch](project_launch.md)",
 		"- Queue: see [index_queue.md](index_queue.md)",
@@ -115,26 +228,125 @@ func Make(t testing.TB) *Fixture {
 	ts := func(h, mi int) string { return librarian.ISO(time.Date(2026, 11, 20, h, mi, 0, 0, time.UTC)) }
 	lines := []map[string]any{
 		{"type": "ai-title", "aiTitle": "Trace the cache key", "sessionId": "sess-a"},
-		{"type": "user", "timestamp": ts(9, 0), "cwd": f.Repo, "sessionId": "sess-a", "message": map[string]any{"role": "user", "content": "from now on always check the cache key before blaming the test"}},
-		{"type": "assistant", "timestamp": ts(9, 1), "sessionId": "sess-a", "message": map[string]any{"role": "assistant", "content": []any{map[string]any{"type": "tool_use", "id": "t1", "name": "Bash", "input": map[string]any{"command": "cd repo && acme test --watch | head -5; TOKEN=secret gh pr view 1200"}}}}},
-		{"type": "user", "timestamp": ts(9, 2), "sessionId": "sess-a", "message": map[string]any{"role": "user", "content": []any{map[string]any{"type": "tool_result", "tool_use_id": "t1", "is_error": true, "content": "boom"}}}},
-		{"type": "assistant", "timestamp": ts(9, 3), "sessionId": "sess-a", "message": map[string]any{"role": "assistant", "content": []any{
-			map[string]any{"type": "tool_use", "id": "t2", "name": "Skill", "input": map[string]any{"skill": "unit-testing"}},
-			map[string]any{"type": "tool_use", "id": "t3", "name": "mcp__tracker__get_issue", "input": map[string]any{"id": "ACME-42"}},
-		}}},
-		{"type": "assistant", "timestamp": ts(9, 30), "sessionId": "sess-a", "message": map[string]any{"role": "assistant", "content": []any{map[string]any{"type": "tool_use", "id": "t4", "name": "Write", "input": map[string]any{"file_path": filepath.Join(m, "reference_cache_key.md"), "content": "x"}}}}},
-		{"type": "user", "timestamp": ts(11, 0), "cwd": f.Repo, "sessionId": "sess-a", "message": map[string]any{"role": "user", "content": "no, never retry the importer more than once"}},
-		{"type": "api-request-blob", "sessionId": "sess-a", "message": map[string]any{"role": "assistant", "content": []any{map[string]any{"type": "tool_use", "id": "dup", "name": "Bash", "input": map[string]any{"command": "ignored copy"}}}}},
+		{
+			"type":      jUser,
+			jTimestamp:  ts(9, 0),
+			"cwd":       f.Repo,
+			"sessionId": "sess-a",
+			jMessage: map[string]any{
+				jRole:    jUser,
+				jContent: "from now on always check the cache key before blaming the test",
+			},
+		},
+		{
+			"type":      jAssistant,
+			jTimestamp:  ts(9, 1),
+			"sessionId": "sess-a",
+			jMessage: map[string]any{
+				jRole: jAssistant,
+				jContent: []any{
+					map[string]any{
+						"type": jToolUse,
+						"id":   "t1",
+						jName:  "Bash",
+						jInput: map[string]any{"command": "cd repo && acme test --watch | head -5; TOKEN=secret gh pr view 1200"},
+					},
+				},
+			},
+		},
+		{
+			"type":      jUser,
+			jTimestamp:  ts(9, 2),
+			"sessionId": "sess-a",
+			jMessage: map[string]any{
+				jRole:    jUser,
+				jContent: []any{map[string]any{"type": "tool_result", "tool_use_id": "t1", "is_error": true, jContent: "boom"}},
+			},
+		},
+		{
+			"type":      jAssistant,
+			jTimestamp:  ts(9, 3),
+			"sessionId": "sess-a",
+			jMessage: map[string]any{jRole: jAssistant, jContent: []any{
+				map[string]any{"type": jToolUse, "id": "t2", jName: "Skill", jInput: map[string]any{"skill": "unit-testing"}},
+				map[string]any{
+					"type": jToolUse,
+					"id":   "t3",
+					jName:  "mcp__tracker__get_issue",
+					jInput: map[string]any{"id": "ACME-42"},
+				},
+			}},
+		},
+		{
+			"type":      jAssistant,
+			jTimestamp:  ts(9, 30),
+			"sessionId": "sess-a",
+			jMessage: map[string]any{
+				jRole: jAssistant,
+				jContent: []any{
+					map[string]any{
+						"type": jToolUse,
+						"id":   "t4",
+						jName:  "Write",
+						jInput: map[string]any{"file_path": filepath.Join(m, "reference_cache_key.md"), jContent: "x"},
+					},
+				},
+			},
+		},
+		{
+			"type":      jUser,
+			jTimestamp:  ts(11, 0),
+			"cwd":       f.Repo,
+			"sessionId": "sess-a",
+			jMessage:    map[string]any{jRole: jUser, jContent: "no, never retry the importer more than once"},
+		},
+		{
+			"type":      "api-request-blob",
+			"sessionId": "sess-a",
+			jMessage: map[string]any{
+				jRole: jAssistant,
+				jContent: []any{
+					map[string]any{
+						"type": jToolUse,
+						"id":   "dup",
+						jName:  "Bash",
+						jInput: map[string]any{"command": "ignored copy"},
+					},
+				},
+			},
+		},
 	}
 	writeFile(t, filepath.Join(f.ClaudeHome, "projects", Project, "sess-a.jsonl"), jsonLinesOf(t, lines))
 	ms := func(s string) int64 { return librarian.MustTime(s).UnixMilli() }
 	writeFile(t, filepath.Join(f.ClaudeHome, "history.jsonl"), jsonLinesOf(t, []map[string]any{
-		{"display": "from now on always check the cache key before blaming the test", "timestamp": ms(ts(9, 0)), "project": f.Repo, "sessionId": "sess-a"},
-		{"display": "no, never retry the importer more than once", "timestamp": ms(ts(11, 0)), "project": f.Repo, "sessionId": "sess-a"},
+		{
+			"display":   "from now on always check the cache key before blaming the test",
+			jTimestamp:  ms(ts(9, 0)),
+			"project":   f.Repo,
+			"sessionId": "sess-a",
+		},
+		{
+			"display":   "no, never retry the importer more than once",
+			jTimestamp:  ms(ts(11, 0)),
+			"project":   f.Repo,
+			"sessionId": "sess-a",
+		},
 	}))
-	writeFile(t, filepath.Join(f.Repo, ".claude/skills/unit-testing/SKILL.md"), "---\nname: unit-testing\ndescription: How to write and run unit tests here\n---\n\nRun acme test.\n")
-	writeFile(t, filepath.Join(f.Repo, ".cursor/skills/unit-testing/SKILL.md"), "---\nname: unit-testing\ndescription: How to write and run unit tests here\n---\n\nRun acme test, an older wording.\n")
-	writeFile(t, filepath.Join(f.Repo, ".claude/skills/never-used/SKILL.md"), "---\nname: never-used\ndescription: Deploy the widget to the cloud\n---\n")
+	writeFile(
+		t,
+		filepath.Join(f.Repo, ".claude", "skills", "unit-testing", "SKILL.md"),
+		"---\nname: unit-testing\ndescription: How to write and run unit tests here\n---\n\nRun acme test.\n",
+	)
+	writeFile(
+		t,
+		filepath.Join(f.Repo, ".cursor", "skills", "unit-testing", "SKILL.md"),
+		"---\nname: unit-testing\ndescription: How to write and run unit tests here\n---\n\nRun acme test, an older wording.\n",
+	)
+	writeFile(
+		t,
+		filepath.Join(f.Repo, ".claude", "skills", "never-used", "SKILL.md"),
+		"---\nname: never-used\ndescription: Deploy the widget to the cloud\n---\n",
+	)
 
 	cfg, err := librarian.LoadConfig()
 	if err != nil {

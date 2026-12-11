@@ -1,6 +1,10 @@
+// SPDX-FileCopyrightText: 2026 Blair Hamilton
+// SPDX-License-Identifier: Apache-2.0
+
 package librarian
 
 import (
+	"context"
 	"database/sql"
 	"fmt"
 	"os"
@@ -90,7 +94,7 @@ func readCodex(home string) *StoreReport {
 		return fail(err)
 	}
 	defer func() { _ = db.Close() }()
-	rows, err := db.Query("PRAGMA table_info(stage1_outputs)")
+	rows, err := db.QueryContext(context.Background(), "PRAGMA table_info(stage1_outputs)")
 	if err != nil {
 		return fail(err)
 	}
@@ -112,7 +116,10 @@ func readCodex(home string) *StoreReport {
 	if columns["rollout_slug"] {
 		slug = "rollout_slug"
 	}
-	rows, err = db.Query(`SELECT thread_id, raw_memory, rollout_summary, ` + slug + ` AS slug, generated_at FROM stage1_outputs ORDER BY generated_at DESC LIMIT 5000`)
+	rows, err = db.QueryContext(
+		context.Background(),
+		`SELECT thread_id, raw_memory, rollout_summary, `+slug+` AS slug, generated_at FROM stage1_outputs ORDER BY generated_at DESC LIMIT 5000`,
+	)
 	if err != nil {
 		return fail(err)
 	}

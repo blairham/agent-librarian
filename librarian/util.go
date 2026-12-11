@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Blair Hamilton
+// SPDX-License-Identifier: Apache-2.0
+
 // Package librarian is the code API of agent-librarian: memory hygiene (provenance, contradiction
 // checks, pruning) and an intent-grouped tool catalog for coding agents.
 //

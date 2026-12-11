@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Blair Hamilton
+// SPDX-License-Identifier: Apache-2.0
+
 package command
 
 import (
@@ -51,7 +54,13 @@ func (c *ProposalListCommand) Run(args []string) int {
 		return 0
 	}
 	for _, p := range list {
-		c.out("%s  %s %s  %s", styles.muted.Render(p.ID), verdict(p.Verdict, 16), styles.bold.Render(p.File), styles.muted.Render("("+p.Type+", proposed "+cut(p.ProposedAt, 10)+" by "+p.By+")"))
+		c.out(
+			"%s  %s %s  %s",
+			styles.muted.Render(p.ID),
+			verdict(p.Verdict, 16),
+			styles.bold.Render(p.File),
+			styles.muted.Render("("+p.Type+", proposed "+cut(p.ProposedAt, 10)+" by "+p.By+")"),
+		)
 		c.out("    %s", p.Description)
 		c.out("    from session %s, %s: %q", cut(p.Session, 8), cut(p.PromptAt, 10), cut(p.SourcePrompt, 120))
 		if p.Updates != "" {

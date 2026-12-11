@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Blair Hamilton
+// SPDX-License-Identifier: Apache-2.0
+
 package command
 
 import (
@@ -13,7 +16,7 @@ type ProposalCandidatesCommand struct{ Meta }
 // ProposalCandidatesOptions are proposal candidates' own options.
 type ProposalCandidatesOptions struct {
 	Days int `long:"days" default:"30"`
-	Top  int `long:"top" default:"40"`
+	Top  int `long:"top"  default:"40"`
 }
 
 func (c *ProposalCandidatesCommand) Name() string { return "proposal candidates" }
@@ -51,7 +54,10 @@ func (c *ProposalCandidatesCommand) Run(args []string) int {
 	if err != nil {
 		return c.fail(err)
 	}
-	items, err := librarian.ReflectCandidates(cfg, librarian.ReflectOptions{SinceDays: opts.Days, K: opts.Top, Project: c.project})
+	items, err := librarian.ReflectCandidates(
+		cfg,
+		librarian.ReflectOptions{SinceDays: opts.Days, K: opts.Top, Project: c.project},
+	)
 	if err != nil {
 		return c.fail(err)
 	}
@@ -63,7 +69,13 @@ func (c *ProposalCandidatesCommand) Run(args []string) int {
 		return 0
 	}
 	for _, x := range items {
-		line := fmt.Sprintf("%s  %s %s  session %s", styles.muted.Render(x.ID), styles.accent.Render(pad(x.Kind, 13)), stamp(x.TS), cut(x.Session, 8))
+		line := fmt.Sprintf(
+			"%s  %s %s  session %s",
+			styles.muted.Render(x.ID),
+			styles.accent.Render(pad(x.Kind, 13)),
+			stamp(x.TS),
+			cut(x.Session, 8),
+		)
 		if x.Title != "" {
 			line += fmt.Sprintf("  %q", cut(x.Title, 60))
 		}

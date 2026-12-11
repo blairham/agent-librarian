@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Blair Hamilton
+// SPDX-License-Identifier: Apache-2.0
+
 package librarian_test
 
 import (
@@ -29,7 +32,13 @@ func TestScanFixtureEndToEnd(t *testing.T) {
 		}
 	}
 	// A note that cites a path still in the repo must not be called stale for it.
-	if got := strings.Join(testfixture.FindingChecks(t, f, "reference_cache_key.md"), " "); strings.Contains(got, "stale.missing-path") {
+	if got := strings.Join(
+		testfixture.FindingChecks(t, f, "reference_cache_key.md"),
+		" ",
+	); strings.Contains(
+		got,
+		"stale.missing-path",
+	) {
 		t.Errorf("reference_cache_key.md: src/here.ts exists, got %q", got)
 	}
 
@@ -75,6 +84,9 @@ func TestScanFixtureEndToEnd(t *testing.T) {
 		t.Fatal(err)
 	}
 	if len(unsaved) != 1 || !strings.HasPrefix(unsaved[0].TS, "2026-11-20T11:00") {
-		t.Errorf("unsaved: the rule at 09:00 was followed by a write at 09:30; only the 11:00 correction is unsaved; got %+v", unsaved)
+		t.Errorf(
+			"unsaved: the rule at 09:00 was followed by a write at 09:30; only the 11:00 correction is unsaved; got %+v",
+			unsaved,
+		)
 	}
 }

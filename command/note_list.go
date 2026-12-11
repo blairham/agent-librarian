@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Blair Hamilton
+// SPDX-License-Identifier: Apache-2.0
+
 package command
 
 import (
@@ -13,7 +16,7 @@ type NoteListCommand struct{ Meta }
 
 // NoteListOptions are note list's own options.
 type NoteListOptions struct {
-	Top    int    `long:"top" default:"20"`
+	Top    int    `long:"top"    default:"20"`
 	Action string `long:"action"`
 	Check  string `long:"check"`
 	Min    string `long:"min"`
@@ -71,7 +74,10 @@ func (c *NoteListCommand) Run(args []string) int {
 		}
 		minScore = &v
 	}
-	items, err := librarian.Queue(cfg, librarian.QueueOptions{Project: p, Top: opts.Top, Action: opts.Action, Check: opts.Check, MinScore: minScore})
+	items, err := librarian.Queue(
+		cfg,
+		librarian.QueueOptions{Project: p, Top: opts.Top, Action: opts.Action, Check: opts.Check, MinScore: minScore},
+	)
 	if err != nil {
 		return c.fail(err)
 	}
@@ -92,8 +98,17 @@ func (c *NoteListCommand) Run(args []string) int {
 		return 0
 	}
 	for _, i := range items {
-		c.out("%s %s %s  %s%s%s", score(i.Score, 4), styles.accent.Render(pad(i.Action, 20)), styles.bold.Render(i.File),
-			styles.muted.Render(fmt.Sprintf("(%s, %dd, grade ", orDefault(deref(i.Type), "untyped"), i.AgeDays)), grade(i.Provenance.Grade), styles.muted.Render(")"))
+		c.out(
+			"%s %s %s  %s%s%s",
+			score(i.Score, 4),
+			styles.accent.Render(pad(i.Action, 20)),
+			styles.bold.Render(i.File),
+			styles.muted.Render(
+				fmt.Sprintf("(%s, %dd, grade ", orDefault(deref(i.Type), "untyped"), i.AgeDays),
+			),
+			grade(i.Provenance.Grade),
+			styles.muted.Render(")"),
+		)
 		for _, f := range i.Findings {
 			if f.Severity != "info" || (opts.Check != "" && strings.HasPrefix(f.Check, opts.Check)) {
 				c.out("       - %s: %s", severity(f.Severity, 0)+" "+f.Check, f.Detail)

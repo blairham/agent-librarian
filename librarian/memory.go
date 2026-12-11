@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Blair Hamilton
+// SPDX-License-Identifier: Apache-2.0
+
 package librarian
 
 import (
@@ -130,7 +133,14 @@ func ExtractRefs(body string) Refs {
 	if prs == nil {
 		prs = []int{}
 	}
-	return Refs{PRs: prs, Tickets: uniqStrings(tickets), SHAs: uniqStrings(shas), Paths: uniqStrings(paths), URLs: uniqStrings(urls), Dates: dates}
+	return Refs{
+		PRs:     prs,
+		Tickets: uniqStrings(tickets),
+		SHAs:    uniqStrings(shas),
+		Paths:   uniqStrings(paths),
+		URLs:    uniqStrings(urls),
+		Dates:   dates,
+	}
 }
 
 // ExtractLinks finds a body's markdown links to .md files and its [[wiki links]].
@@ -179,7 +189,8 @@ func StrayFiles(dir string) []string {
 	var out []string
 	for _, e := range entries {
 		n := e.Name()
-		if !e.Type().IsRegular() || strings.HasSuffix(n, ".md") || strings.HasPrefix(n, ".") || strings.Contains(n, ".librarian-") {
+		if !e.Type().IsRegular() || strings.HasSuffix(n, ".md") || strings.HasPrefix(n, ".") ||
+			strings.Contains(n, ".librarian-") {
 			continue
 		}
 		out = append(out, n)
@@ -241,8 +252,8 @@ func LoadNote(project, dir, file string) (Note, error) {
 		typ, typeSource = prefix, "filename"
 	}
 
-	kind := "note"
-	if file == "MEMORY.md" {
+	kind := KindNote
+	if file == IndexFile {
 		kind = "index-root"
 	} else if looksLikeIndex(file, fm.Body, fm.Has) {
 		kind = "index"

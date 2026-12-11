@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Blair Hamilton
+// SPDX-License-Identifier: Apache-2.0
+
 package command
 
 import (
@@ -13,7 +16,7 @@ type ScheduleCommand struct{ Meta }
 // ScheduleOptions are schedule's own options.
 type ScheduleOptions struct {
 	Print  bool   `long:"print"`
-	At     string `long:"at" default:"12:30"`
+	At     string `long:"at"     default:"12:30"`
 	Format string `long:"format"`
 }
 
@@ -69,14 +72,21 @@ func (c *ScheduleCommand) Run(args []string) int {
 	if sch.Format == "launchd" {
 		kind = "launchd agent"
 	}
-	c.out("This %s runs 'librarian scan -scheduled' once a day. The scan is incremental, makes no network call, and steps aside if another scan is running. %s\n", kind, styles.bold.Render("Nothing has been installed."))
+	c.out(
+		"This %s runs 'librarian scan -scheduled' once a day. The scan is incremental, makes no network call, and steps aside if another scan is running. %s\n",
+		kind,
+		styles.bold.Render("Nothing has been installed."),
+	)
 	c.out("%s", styles.muted.Render(sch.Entry))
 	c.out("\n%s\n  %s", styles.heading.Render("To install it:"), strings.Join(sch.Install, "\n  "))
 	c.out("\n%s\n  %s", styles.heading.Render("To remove it:"), strings.Join(sch.Remove, "\n  "))
 	if sch.RuntimePinned {
 		c.out("\n%s", styles.warn.Render(librarian.RuntimePinned))
 	}
-	c.out("\nIts output goes to %s; every scan is also recorded in %s. 'librarian doctor' shows when a scheduled scan last ran.",
-		librarian.Tildify(sch.Log), librarian.Tildify(filepath.Join(cfg.DataDir, "scans.jsonl")))
+	c.out(
+		"\nIts output goes to %s; every scan is also recorded in %s. 'librarian doctor' shows when a scheduled scan last ran.",
+		librarian.Tildify(sch.Log),
+		librarian.Tildify(filepath.Join(cfg.DataDir, "scans.jsonl")),
+	)
 	return 0
 }

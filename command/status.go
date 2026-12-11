@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Blair Hamilton
+// SPDX-License-Identifier: Apache-2.0
+
 package command
 
 import (
@@ -18,7 +21,8 @@ type StatusOptions struct {
 	Checks bool `long:"checks"`
 }
 
-func (c *StatusCommand) Name() string     { return "status" }
+// Name is the command's name.
+func (c *StatusCommand) Name() string     { return nounStatus }
 func (c *StatusCommand) Synopsis() string { return "Show the numbers of the memory library" }
 
 func (c *StatusCommand) Help() string {
@@ -115,8 +119,27 @@ func (m *Meta) printStatus(st librarian.Status) {
 		})
 	}
 	if len(rows) > 0 {
-		m.out("\n%s", grid([]string{"PROJECT", "NOTES", grade("A"), grade("B"), grade("C"), grade("D"), "MEMORY.md", "QUEUE", "FINDINGS"}, rows, 1, 2, 3, 4, 5, 6, 7, 8))
-		m.out("%s", styles.muted.Render("A–D: provenance grade (A: origin, evidence and a date; D: nothing to trace) · MEMORY.md: share of the load limit · QUEUE: notes at score 4+"))
+		m.out(
+			"\n%s",
+			grid(
+				[]string{"PROJECT", "NOTES", grade("A"), grade("B"), grade("C"), grade("D"), "MEMORY.md", "QUEUE", "FINDINGS"},
+				rows,
+				1,
+				2,
+				3,
+				4,
+				5,
+				6,
+				7,
+				8,
+			),
+		)
+		m.out(
+			"%s",
+			styles.muted.Render(
+				"A–D: provenance grade (A: origin, evidence and a date; D: nothing to trace) · MEMORY.md: share of the load limit · QUEUE: notes at score 4+",
+			),
+		)
 	}
 
 	// Detail only where there is something to look at, or for the one project asked about.
@@ -154,12 +177,16 @@ func (m *Meta) printScanLine(st librarian.Status) {
 	}
 	m.out("%s %s", styles.heading.Render("Pull requests:"), prStatesLine(st))
 	if st.TicketStatesAsOf != "" {
-		m.out("%s last looked up %s; a scan without -tickets reuses them", styles.heading.Render("Tickets:"), cut(st.TicketStatesAsOf, 10))
+		m.out(
+			"%s last looked up %s; a scan without -tickets reuses them",
+			styles.heading.Render("Tickets:"),
+			cut(st.TicketStatesAsOf, 10),
+		)
 	}
 	for _, x := range st.Stores {
 		what := styles.warn.Render(fmt.Sprintf("not read (%s)", orDefault(x.Why, "format not recognised")))
 		if x.Read {
-			what = plural(x.Notes, "note") + " read (read-only)"
+			what = plural(x.Notes, nounNote) + " read (read-only)"
 			if x.PastReview > 0 {
 				what += fmt.Sprintf(", %s past the review age", num(x.PastReview))
 			}
@@ -177,7 +204,13 @@ func (m *Meta) printProject(cfg librarian.Config, label string, p librarian.Proj
 
 	byType := *p.ByType
 	byType.SortByCount()
-	m.out("  %s · %s · %s · %s", plural(p.Notes, "note"), byType.Join(), librarian.FmtBytes(p.Bytes), plural(p.Indexes, "index file"))
+	m.out(
+		"  %s · %s · %s · %s",
+		plural(p.Notes, nounNote),
+		byType.Join(),
+		librarian.FmtBytes(p.Bytes),
+		plural(p.Indexes, "index file"),
+	)
 	unknown := p.Notes - p.OriginKnown - p.OriginInferred
 	origin := fmt.Sprintf("origin recorded for %s, inferred for %s", num(p.OriginKnown), num(p.OriginInferred))
 	if unknown > 0 {
@@ -187,14 +220,23 @@ func (m *Meta) printProject(cfg librarian.Config, label string, p librarian.Proj
 	if p.Index == nil {
 		reach = styles.bad.Render("no MEMORY.md")
 	} else if p.Unreachable > 0 {
-		reach = styles.warn.Render(plural(p.Unreachable, "note") + " unreachable from MEMORY.md")
+		reach = styles.warn.Render(plural(p.Unreachable, nounNote) + " unreachable from MEMORY.md")
 	}
 	m.out("  %s · %s", origin, reach)
 	if p.Index != nil && p.Index.BudgetPct >= 70 {
-		m.out("  MEMORY.md is at %s of the load limit (%s, %s): past it, the tail is silently dropped", budget(p.Index.BudgetPct), librarian.FmtBytes(p.Index.Bytes), plural(p.Index.Lines, "line"))
+		m.out(
+			"  MEMORY.md is at %s of the load limit (%s, %s): past it, the tail is silently dropped",
+			budget(p.Index.BudgetPct),
+			librarian.FmtBytes(p.Index.Bytes),
+			plural(p.Index.Lines, "line"),
+		)
 	}
 	if p.Queue > 0 {
-		m.out("  %s · 'librarian note list -project=%s' reads them", styles.bad.Render(plural(p.Queue, "note")+" at score 4+"), projectHint(cfg, label, p.Project))
+		m.out(
+			"  %s · 'librarian note list -project=%s' reads them",
+			styles.bad.Render(plural(p.Queue, nounNote)+" at score 4+"),
+			projectHint(cfg, label, p.Project),
+		)
 	}
 	if p.Findings.Len() == 0 {
 		return
@@ -202,7 +244,10 @@ func (m *Meta) printProject(cfg librarian.Config, label string, p librarian.Proj
 	rows := make([][]string, 0, p.Findings.Len())
 	for _, check := range p.Findings.Keys() {
 		meaning := librarian.CheckMeaning[check]
-		rows = append(rows, []string{num(p.Findings.Get(check)), checkStyle(check).Render(check), styles.muted.Render(meaning)})
+		rows = append(
+			rows,
+			[]string{num(p.Findings.Get(check)), checkStyle(check).Render(check), styles.muted.Render(meaning)},
+		)
 	}
 	m.out("%s", indent(grid([]string{"NOTES", "CHECK", "MEANING"}, rows, 0), "  "))
 }
