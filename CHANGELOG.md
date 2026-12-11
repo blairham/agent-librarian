@@ -1,14 +1,12 @@
 # Changelog
 
-All notable changes to agent-librarian are recorded here. The release workflow publishes a tag's
-section as that GitHub release's notes, and fails a release whose section is missing: before
-tagging, move `[Unreleased]` under `## [X.Y.Z] - <date>`.
+All notable changes to agent-librarian are recorded here. A release's notes are its section here.
+From the release after 0.0.0 on, release-please writes each section from the Conventional Commit
+titles of the pull requests it carries (see CONTRIBUTING.md); edit a title, not this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project
 adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Pre-stable releases (`v0.x.y`)
 make no API-stability promise.
-
-## [Unreleased]
 
 ## [0.0.0] - 2026-12-11
 
@@ -31,5 +29,4 @@ make no API-stability promise.
   listing it, however often you rescanned. A scan now drops it.
 - A note whose frontmatter block is empty (`---` then `---`) crashed the scan.
 
-[Unreleased]: https://github.com/blairham/agent-librarian/compare/v0.0.0...HEAD
 [0.0.0]: https://github.com/blairham/agent-librarian/releases/tag/v0.0.0
