@@ -39,8 +39,9 @@ jobs:
     with:
       tag: ${{ inputs.tag }}
       snapshot: ${{ inputs.dry-run == true }}
-      # blairham/goreleaser, for homebrew_bottles (goreleaser/goreleaser#7342).
-      goreleaser-ref: 6b2bad9d43ac7c6469cd2607a8b79bbbcbbc4b80
+      # blairham/goreleaser's homebrew-bottles head (2026-12-08), for homebrew_bottles
+      # (goreleaser/goreleaser#7342) with package-scoped ldflags and CGO_ENABLED rendering.
+      goreleaser-ref: d1a61582d74eacabf31faede2ae5ac5a791e98b5
     secrets:
       # A token with contents:write on blairham/homebrew-tap.
       HOMEBREW_TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
