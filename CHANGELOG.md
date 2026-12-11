@@ -10,6 +10,8 @@ make no API-stability promise.
 
 ## [Unreleased]
 
+## [0.0.0] - 2026-12-11
+
 ### Added
 
 - A Go port of [gesposito/agent-librarian](https://github.com/gesposito/agent-librarian): one
@@ -28,3 +30,6 @@ make no API-stability promise.
 - A project whose folder was deleted kept its notes and findings in the index, and `status` kept
   listing it, however often you rescanned. A scan now drops it.
 - A note whose frontmatter block is empty (`---` then `---`) crashed the scan.
+
+[Unreleased]: https://github.com/blairham/agent-librarian/compare/v0.0.0...HEAD
+[0.0.0]: https://github.com/blairham/agent-librarian/releases/tag/v0.0.0
