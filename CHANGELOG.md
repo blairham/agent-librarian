@@ -8,6 +8,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Pre-stable releases (`v0.x.y`)
 make no API-stability promise.
 
+## [0.1.0](https://github.com/blairham/agent-librarian/compare/v0.0.0...v0.1.0) (2026-12-25)
+
+
+### Added
+
+* **release:** host the homebrew bottles on GitHub Packages ([#10](https://github.com/blairham/agent-librarian/issues/10)) ([fc80b3a](https://github.com/blairham/agent-librarian/commit/fc80b3ab30a339a0778686fe222b38153aaa2c27))
+
+
+### Fixed
+
+* **schedule:** stop padding every line of the printed entry ([#6](https://github.com/blairham/agent-librarian/issues/6)) ([a4ece74](https://github.com/blairham/agent-librarian/commit/a4ece7476567b9e440df3a6143f5f6c4eadd6ad6))
+
 ## [0.0.0] - 2026-12-11
 
 ### Added
