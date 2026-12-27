@@ -74,5 +74,6 @@ install script.
   and the bottled `librarian` formula in blairham/homebrew-tap. Never tag by hand. **PR titles are
   Conventional Commits** (`pr-title.yml`, required): the title is the changelog entry and the bump.
   The release App's client ID is the `RELEASE_APP_CLIENT_ID` variable, its key the
-  `RELEASE_APP_PRIVATE_KEY` secret. Releases are batched: merge the release PR when Blair asks.
+  `RELEASE_APP_PRIVATE_KEY` secret; release.yml also passes them to `go-release.yml`, which mints the
+  homebrew-tap token from the app (no tap token secret). Releases are batched: merge the release PR when Blair asks.
 - **Required checks** also include `PR title`.
