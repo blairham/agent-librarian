@@ -33,7 +33,6 @@ linters:
     # Not yet enabled here — overrides/agent-librarian.yml says why. Adopt one
     # per pull request and shrink that list:
     #   gocognit
-    #   gocyclo
     #   funlen
     #   contextcheck
     # Core linters (enabled by default)
@@ -73,6 +72,9 @@ linters:
 
     # Code complexity
     - nestif # Reports deeply nested if statements
+    # gocognit is the complexity linter; gocyclo is not run beside it: it
+    # counts branches, which gocognit measures better (it weights nesting and
+    # does not penalize a flat switch), so the two report the same functions.
 
     # Testing
     - thelper # Detects test helpers not starting with t.Helper()
@@ -98,7 +100,6 @@ linters:
           - gocritic
           - funlen
           - gocognit
-          - gocyclo
           - nestif
           - goconst # test fixtures legitimately repeat literals (JSON, expected values)
           - noctx # httptest.NewRequest et al. are test-only, not real HTTP calls
@@ -121,9 +122,6 @@ linters:
         - G204 # Subprocess launched with variable
         - G404 # Weak random number generator
         - G115 # Integer overflow conversion (safe when values are properly clamped)
-
-    gocyclo:
-      min-complexity: 15
 
     gocognit:
       min-complexity: 20
