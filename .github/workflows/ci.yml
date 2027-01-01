@@ -25,7 +25,7 @@ concurrency:
 jobs:
   ci:
     name: CI
-    uses: blairham/.github/.github/workflows/go-ci.yml@f94bb921c3a450d85b8eb85c4c60317a3124f6e0 # v0.0.9
+    uses: blairham/.github/.github/workflows/go-ci.yml@5fc3beb38c4f5f30199f922741414a215a27fe8f # v0.0.12
     with:
       os: '["ubuntu-latest", "macos-latest"]'
       # The librarian binary with its release ldflags, then everything else.
